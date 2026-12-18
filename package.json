@@ -1,0 +1,9 @@
+{
+  "name": "kubix-studio",
+  "version": "0.5.1",
+  "private": true,
+  "description": "Experimental visual block-based programming language and editor",
+  "scripts": {
+    "test": "node test.js && node project-test.js && node conditions-test.js && node loop-test.js && node func-test.js"
+  }
+}

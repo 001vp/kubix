@@ -1,0 +1,11 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> kubix-studio@0.5.1 test
+> node test.js && node project-test.js && node conditions-test.js && node loop-test.js && node func-test.js
+
+12 tests passed
+6 project tests passed
+3 KUBIX migration tests passed
+11 condition tests passed
+13 loop assertions passed
+16 function tests passed
