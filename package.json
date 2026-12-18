@@ -1,9 +1,16 @@
 {
   "name": "kubix-studio",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
-  "description": "Experimental visual block-based programming language and editor",
+  "description": "Offline visual programming, a text console and a bounded virtual machine",
+  "author": "001VP",
+  "license": "SEE LICENSE IN LICENSE",
+  "main": "core.js",
+  "bin": { "kubix": "cli.js" },
+  "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node test.js && node project-test.js && node conditions-test.js && node loop-test.js && node func-test.js"
+    "start": "node cli.js",
+    "test:legacy": "node test.js && node project-test.js && node conditions-test.js && node loop-test.js && node func-test.js",
+    "test": "npm run test:legacy && node --test tests/engine.test.js tests/cli.test.js"
   }
 }

@@ -1,0 +1,7 @@
+START
+SET x 10
+LOOP 3
+  ADD x 5
+  PRINT x
+ENDLOOP
+END

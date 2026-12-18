@@ -1,0 +1,16 @@
+START
+FUNC doubleStep
+  ADD score 2
+ENDFUNC
+SET score 0
+LOOP 4
+  CALL doubleStep
+ENDLOOP
+IF score 8
+  SET message "Level complete"
+ELSE
+  SET message "Try again"
+ENDIF
+PRINT score
+PRINT message
+END

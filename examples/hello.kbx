@@ -1,0 +1,4 @@
+START
+SET message "Hello, KUBIX!"
+PRINT message
+END

@@ -1,0 +1,42 @@
+name: KUBIX checks
+on:
+  push:
+    branches: [main, studio-0.6]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - name: Windows launcher and paths with spaces
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call kubix.cmd --version || exit /b 1
+          call kubix.cmd license | findstr /C:"KUBIX Personal" || exit /b 1
+          call kubix.cmd check examples\counter.kbx || exit /b 1
+          call kubix.cmd compile examples\counter.kbx "counter test.kbi" || exit /b 1
+          call kubix.cmd run "counter test.kbi" > actual.txt || exit /b 1
+          (echo 15&echo 20&echo 25)> expected.txt
+          fc /L actual.txt expected.txt || exit /b 1
+          (echo demo&echo exit) | kubix.cmd | findstr /C:"25" || exit /b 1
+      - name: Standalone editor in Chromium
+        if: runner.os == 'Linux' && hashFiles('tests/studio.py') != ''
+        run: |
+          python3 -m pip install playwright==1.55.0
+          python3 -m playwright install chromium
+          python3 tests/studio.py

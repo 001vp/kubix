@@ -1,0 +1,35 @@
+KUBIX Personal & Learning License 1.0
+Copyright (c) 2026 001VP
+
+Scope
+This license covers the KUBIX code, Studio, CMD, virtual machine, examples
+and documentation distributed with this notice by the rights holder (001VP).
+Any separately identified third-party material keeps its own terms.
+
+Permission
+You may download, keep backup copies of, run, study and privately modify
+KUBIX free of charge for personal noncommercial projects, noncommercial
+teaching and learning, and local evaluation. Retain this license and the
+copyright notice in your copies. You may share links to the official public
+repository. Rights provided by applicable law and the terms of the hosting
+platform, including GitHub's public viewing and forking features, are preserved.
+
+Reserved uses
+Commercial use of KUBIX itself, redistribution of copies or modified builds
+outside those platform permissions, sublicensing, and offering KUBIX as a
+hosted service require separate written permission from the rights holder.
+This license does not authorize use of the KUBIX name or marks to imply
+endorsement. All rights not expressly granted are reserved.
+
+Your work
+No rights in your original programs, data or output are claimed under this
+license. You may share your own programs and output. Including KUBIX code
+or its runtime in a product remains subject to the terms above.
+
+Warranty
+KUBIX is provided as is. To the extent permitted by applicable law, the
+rights holder disclaims warranties and liability for damages resulting from
+use of KUBIX. Nothing in this license limits rights that cannot be waived.
+
+Project and licensing inquiries
+https://github.com/001vp/kubix

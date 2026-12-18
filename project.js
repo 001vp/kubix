@@ -1,6 +1,27 @@
-(function(g){'use strict';
-const ops=new Set(['START','END','SET','ADD','PRINT','IF','ELSE','ENDIF','LOOP','ENDLOOP','FUNC','ENDFUNC','CALL']);
-function decode(text){if(typeof text!=='string'||text.length>350000)throw Error('Project size limit');const p=JSON.parse(text);if(!p||!['KUBIX-STUDIO','MRX-KUBIX-STUDIO','MRX-LOGOS-STUDIO'].includes(p.format)||p.version!==1||!Array.isArray(p.blocks)||p.blocks.length>256)throw Error('Invalid project');const blocks=p.blocks.map(b=>{if(!b||!ops.has(b.op))throw Error('Invalid block');return {op:b.op,...(['SET','ADD','PRINT','IF','FUNC','CALL'].includes(b.op)?{key:b.key}:{}),...(['SET','ADD','IF','LOOP'].includes(b.op)?{value:b.value}:{})}});g.KUBIX.compile(blocks);return blocks;}
-function encode(blocks){const text=JSON.stringify({format:'KUBIX-STUDIO',version:1,blocks},null,2);decode(text);return text;}
-g.KUBIXProject={decode,encode};if(typeof module!=='undefined')module.exports=g.KUBIXProject;
+(function (root) {
+  'use strict';
+  const K = typeof module !== 'undefined' ? require('./core') : root.KUBIX;
+  const formats = ['KUBIX-STUDIO', 'MRX-KUBIX-STUDIO', 'MRX-LOGOS-STUDIO'];
+  function clean(blocks) {
+    if (!Array.isArray(blocks) || blocks.length > K.limits.blocks) throw Error('Invalid project');
+    const result = blocks.map((b, i) => K.validateBlock(b, i + 1));
+    K.compile(result);
+    return result;
+  }
+  function decode(text) {
+    if (typeof text !== 'string' || text.length > K.limits.input) throw Error('Project size limit');
+    let data;
+    try { data = JSON.parse(text.replace(/^\uFEFF/, '')); }
+    catch { throw Error('Invalid project'); }
+    if (!formats.includes(data?.format) || data.version !== 1) throw Error('Invalid project');
+    return clean(data.blocks);
+  }
+  function encode(blocks) {
+    const text = JSON.stringify({format: formats[0], version: 1, blocks: clean(blocks)}, null, 2);
+    if (text.length > K.limits.input) throw Error('Project size limit');
+    return text;
+  }
+  const api = Object.freeze({decode, encode});
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.KUBIXProject = api;
 })(globalThis);

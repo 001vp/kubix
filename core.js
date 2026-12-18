@@ -1,23 +1,168 @@
-(function(g){'use strict';
-const fail=m=>{throw Error(m)}, name=x=>typeof x==='string'&&/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(x), num=Number.isSafeInteger, val=x=>num(x)||(typeof x==='string'&&x.length<=1024);
-function baseCompile(b){if(!Array.isArray(b)||b.length<2||b.length>256)fail('Block count');if(b[0]?.op!=='START'||b.at(-1)?.op!=='END')fail('START / END required');let vars=new Map();const stack=[],code=[];const merge=(a,b)=>new Map([...a].filter(([k,v])=>b.get(k)===v));for(let i=0;i<b.length;i++){const {op,key,value}=b[i]||{};if(op==='START'||op==='END'){if(i!==(op==='START'?0:b.length-1)||stack.length)fail('Block order');code.push([op]);continue;}if(op==='LOOP'){if(!num(value)||value<1||value>100)fail('LOOP count 1..100');if(stack.length>=16)fail('Nesting limit');stack.push({kind:'loop',before:new Map(vars)});code.push([op,null,value]);continue;}if(op==='ENDLOOP'){const f=stack.pop();if(f?.kind!=='loop')fail('Unexpected ENDLOOP');for(const [k,t] of f.before)if(vars.get(k)!==t)fail('LOOP changes variable type');vars=f.before;code.push([op]);continue;}if(op==='ELSE'||op==='ENDIF'){const f=stack.at(-1);if(!f||f.kind==='loop')fail('Unexpected '+op);if(op==='ELSE'){if(f.other)fail('Duplicate ELSE');f.other=vars;vars=new Map(f.before);}else{vars=merge(vars,f.other||f.before);stack.pop();}code.push([op]);continue;}if(!name(key))fail('Invalid variable');if(op==='SET'){if(!val(value))fail('Invalid value');vars.set(key,typeof value);code.push([op,key,value]);continue;}if(!vars.has(key))fail('Undefined variable: '+key);if(op==='IF'){if(!val(value)||vars.get(key)!==typeof value)fail('IF type mismatch');if(stack.length>=16)fail('Nesting limit');stack.push({before:new Map(vars)});code.push([op,key,value]);}else if(op==='ADD'){if(vars.get(key)!=='number'||!num(value))fail('ADD requires integers');code.push([op,key,value]);}else if(op==='PRINT')code.push([op,key]);else fail('Unknown command');}return {version:1,code};}
-function baseRun(ir){if(ir?.version!==1||!Array.isArray(ir.code)||ir.code.length>256||ir.code.some(x=>!Array.isArray(x)))fail('Invalid IR');const checked=baseCompile(ir.code.map(x=>({op:x[0],key:x[1],value:x[2]})));const vars=new Map(),out=[],stack=[],pairs=new Map(),open=[];let active=true,steps=0;for(let i=0;i<checked.code.length;i++){const op=checked.code[i][0];if(op==='LOOP')open.push(i);if(op==='ENDLOOP')pairs.set(open.pop(),i);}for(let pc=0;pc<checked.code.length;pc++){if(++steps>10000)fail('Execution step limit');const [op,k,v]=checked.code[pc];if(op==='LOOP'){if(!active){pc=pairs.get(pc);continue;}stack.push({loop:pc,left:v});}else if(op==='ENDLOOP'){const f=stack.at(-1);if(--f.left>0)pc=f.loop;else stack.pop();}else if(op==='IF'){const yes=active&&vars.get(k)===v;stack.push({parent:active,yes});active=yes;}else if(op==='ELSE'){const f=stack.at(-1);active=f.parent&&!f.yes;}else if(op==='ENDIF'){active=stack.pop().parent;}else if(active){if(op==='SET')vars.set(k,v);if(op==='ADD'){const n=vars.get(k)+v;if(!num(n))fail('Integer overflow');vars.set(k,n);}if(op==='PRINT')out.push(String(vars.get(k)));}}return out;}
-function compile(b){
- if(!Array.isArray(b)||b.length<2||b.length>256||b[0]?.op!=='START'||b.at(-1)?.op!=='END')fail('START / END required or block count');
- const defs=new Map(),main=[b[0]];let current=null,depth=0;
- for(const x of b.slice(1,-1)){const {op,key}=x||{};
- if(op==='FUNC'){if(current||depth||!name(key)||defs.has(key)||defs.size>=16)fail('Invalid FUNC declaration');current=[];defs.set(key,current);continue;}
- if(op==='ENDFUNC'){if(!current)fail('Unexpected ENDFUNC');current=null;continue;}
- if(op==='START'||op==='END')fail('Block order');
- if(current){if(op==='CALL')fail('CALL inside FUNC is not supported');current.push(x);continue;}
- if(op==='IF'||op==='LOOP')depth++;if(op==='ENDIF'||op==='ENDLOOP')depth--;main.push(x);
- }
- if(current)fail('Missing ENDFUNC');main.push(b.at(-1));
- // Validate structural balance of every definition independently, including unused ones.
- for(const body of defs.values()){const st=[];for(const x of body){if(x.op==='IF'||x.op==='LOOP')st.push(x.op);else if(x.op==='ELSE'){if(st.at(-1)!=='IF')fail('Invalid function ELSE');st[st.length-1]='ELSE';}else if(x.op==='ENDIF'){if(!['IF','ELSE'].includes(st.pop()))fail('Invalid function ENDIF');}else if(x.op==='ENDLOOP'){if(st.pop()!=='LOOP')fail('Invalid function ENDLOOP');}else if(!['SET','ADD','PRINT'].includes(x.op))fail('Unknown function command');if(['SET','ADD','PRINT','IF'].includes(x.op)&&!name(x.key))fail('Invalid variable');if(['SET','IF'].includes(x.op)&&!val(x.value))fail('Invalid value');if(x.op==='ADD'&&!num(x.value))fail('ADD requires integers');if(x.op==='LOOP'&&(!num(x.value)||x.value<1||x.value>100))fail('LOOP count 1..100');if(st.length>16)fail('Nesting limit');}if(st.length)fail('Unclosed function block');}
- const expanded=[];for(const x of main){if(x.op==='CALL'){if(!name(x.key)||!defs.has(x.key))fail('Unknown function');expanded.push(...defs.get(x.key));}else expanded.push(x);if(expanded.length>256)fail('Expanded block limit');}return baseCompile(expanded);
-}
-function run(ir){return baseRun(ir);}
-function source(b){compile(b);return b.map(({op,key,value})=>op==='LOOP'?op+' '+value:['SET','ADD','IF'].includes(op)?op+' '+key+' '+JSON.stringify(value):['PRINT','FUNC','CALL'].includes(op)?op+' '+key:op).join('\n');}
-g.KUBIX={compile,run,source};if(typeof module!=='undefined')module.exports=g.KUBIX;
+// KUBIX text + blocks -> checked IR v1. Works in Node.js and standalone Studio.
+(function (root) {
+  'use strict';
+  const VM = typeof module !== 'undefined' ? require('./vm') : root.KUBIXVM;
+  const {limits} = VM;
+  const commands = Object.freeze(['START', 'END', 'SET', 'ADD', 'PRINT', 'IF', 'ELSE',
+    'ENDIF', 'LOOP', 'ENDLOOP', 'FUNC', 'ENDFUNC', 'CALL']);
+  const named = ['SET', 'ADD', 'PRINT', 'IF', 'FUNC', 'CALL'];
+  const valued = ['SET', 'ADD', 'IF', 'LOOP'];
+
+  function fail(message, line) {
+    const err = new Error(line ? 'Line ' + line + ': ' + message : message);
+    err.line = line;
+    err.reason = message;
+    throw err;
+  }
+
+  function validateBlock(b, line) {
+    if (!b || !commands.includes(b.op)) fail('Unknown command', line);
+    const x = {op: b.op};
+    if (named.includes(b.op)) {
+      if (!VM.isName(b.key)) fail('Invalid name', line);
+      x.key = b.key;
+    }
+    if (valued.includes(b.op)) {
+      if (!VM.isValue(b.value)) fail('Expected an integer or quoted text', line);
+      if (b.op === 'LOOP' && (!Number.isSafeInteger(b.value) ||
+          b.value < 1 || b.value > limits.repeats)) fail('LOOP count 1..100', line);
+      if (b.op === 'ADD' && !Number.isSafeInteger(b.value)) fail('ADD requires integers', line);
+      x.value = b.value;
+    }
+    return x;
+  }
+
+  function parseLine(raw, line = 1) {
+    if (typeof raw !== 'string' || raw.length > limits.input) fail('Source size limit', line);
+    const text = raw.trim();
+    if (!text || text.startsWith('#')) return null;
+    const match = /^([A-Za-z]+)(?:[ \t]+(.*))?$/.exec(text);
+    if (!match) fail('Invalid instruction', line);
+    const b = {op: match[1].toUpperCase()};
+    let rest = match[2] || '';
+    if (!commands.includes(b.op)) fail('Unknown command', line);
+    if (named.includes(b.op)) {
+      const field = /^(\S+)(?:[ \t]+(.*))?$/.exec(rest);
+      if (!field) fail('Missing name', line);
+      b.key = field[1];
+      rest = field[2] || '';
+    }
+    if (valued.includes(b.op)) {
+      if (/^-?(?:0|[1-9][0-9]*)$/.test(rest)) b.value = Number(rest);
+      else if (rest.startsWith('"')) {
+        try { b.value = JSON.parse(rest); }
+        catch { fail('Invalid quoted text', line); }
+      } else fail('Expected an integer or quoted text', line);
+    } else if (rest) fail('Unexpected argument', line);
+    return validateBlock(b, line);
+  }
+  function read(text) {
+    if (typeof text !== 'string' || text.length > limits.input) fail('Source size limit');
+    const blocks = [], lines = [];
+    const rows = text.replace(/^\uFEFF/, '').split(/\r\n?|\n/);
+    for (let i = 0; i < rows.length; i++) {
+      const b = parseLine(rows[i], i + 1);
+      if (!b) continue;
+      if (blocks.length >= limits.blocks) fail('Block count', i + 1);
+      blocks.push(b);
+      lines.push(i + 1);
+    }
+    return {blocks, lines};
+  }
+
+  function formatBlock(b) {
+    const fields = [b.op];
+    if (named.includes(b.op)) fields.push(b.key);
+    if (valued.includes(b.op)) fields.push(JSON.stringify(b.value));
+    return fields.join(' ');
+  }
+
+  function compileDebug(input, lineNumbers) {
+    if (!Array.isArray(input) || input.length < 2 || input.length > limits.blocks) {
+      fail('Expected 2..256 blocks');
+    }
+    const rows = Array.from(input, (b, i) => {
+      const line = lineNumbers?.[i] ?? i + 1;
+      return {...validateBlock(b, line), line, block: i};
+    });
+    if (rows[0].op !== 'START') fail('Expected START', rows[0].line);
+    if (rows.at(-1).op !== 'END') fail('Expected END', rows.at(-1).line);
+    const defs = new Map(), main = [], open = [];
+    let fn = null;
+    for (const row of rows) {
+      const {op, key, line, block} = row;
+      if ((op === 'START' && block !== 0) || (op === 'END' && block !== rows.length - 1)) {
+        fail('Block order', line);
+      }
+      if (op === 'FUNC') {
+        if (fn || open.length || defs.has(key) || defs.size >= limits.functions) {
+          fail('Invalid FUNC declaration', line);
+        }
+        fn = {line, body: []};
+        defs.set(key, fn);
+        continue;
+      }
+      if (op === 'ENDFUNC') {
+        if (!fn || open.length) fail('Unexpected ENDFUNC', line);
+        fn = null;
+        continue;
+      }
+      if (op === 'CALL' && fn) fail('CALL inside FUNC is not supported', line);
+      if (op === 'LOOP' || op === 'IF') {
+        if (open.length >= limits.depth) fail('Nesting limit', line);
+        open.push({op, line});
+      }
+      if (op === 'ELSE') {
+        const f = open.at(-1);
+        if (f?.op !== 'IF' || f.other) fail('Unexpected ELSE', line);
+        f.other = true;
+      }
+      if (op === 'ENDIF' || op === 'ENDLOOP') {
+        if (open.pop()?.op !== op.slice(3)) fail('Unexpected ' + op, line);
+      }
+      (fn ? fn.body : main).push(row);
+    }
+    if (fn) fail('Missing ENDFUNC', fn.line);
+    if (open.length) fail('Unclosed ' + open.at(-1).op, open.at(-1).line);
+
+    const code = [], locations = [];
+    function emit(row, call) {
+      const {op, key, value, line, block} = row;
+      if (code.length >= limits.blocks) fail('Expanded block limit', call?.line ?? line);
+      if (valued.includes(op)) code.push([op, key ?? null, value]);
+      else if (named.includes(op)) code.push([op, key]);
+      else code.push([op]);
+      locations.push({block, line, ...(call ? {call: call.line} : {})});
+    }
+    for (const row of main) {
+      if (row.op !== 'CALL') emit(row);
+      else {
+        const fn = defs.get(row.key);
+        if (!fn) fail('Unknown function: ' + row.key, row.line);
+        for (const instr of fn.body) emit(instr, row);
+      }
+    }
+    try {
+      return {ir: VM.verify({version: 1, code}), locations};
+    } catch (err) {
+      const loc = locations[err.pc];
+      fail(err.message + (loc?.call ? ' (CALL ' + loc.call + ')' : ''), loc?.line);
+    }
+  }
+
+  function compileText(text) {
+    const {blocks, lines} = read(text);
+    return {blocks, ...compileDebug(blocks, lines)};
+  }
+  function source(blocks) {
+    compileDebug(blocks);
+    return blocks.map(formatBlock).join('\n');
+  }
+  const api = Object.freeze({
+    version: '0.6.0', commands, limits, validateBlock, parseLine, formatBlock, source, compileDebug,
+    compileText, parse: text => compileText(text).blocks, compile: b => compileDebug(b).ir,
+    run: VM.run, createVM: VM.create, verify: VM.verify
+  });
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.KUBIX = api;
 })(globalThis);
