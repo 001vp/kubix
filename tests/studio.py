@@ -43,6 +43,7 @@ def base(p):
     p.locator('#palette button').nth(1).drag_to(p.locator('#workspace article').nth(3))
     p.click('#run')
     check('drag to insert', p.inner_text('#output') == '16')
+    check('Pro drag echoes command', p.is_visible('#echo') and p.inner_text('#lastCmd')=='ADD x 1')
     with p.expect_download() as download:
         p.click('#save')
     data = Path(download.value.path()).read_bytes()
@@ -119,6 +120,7 @@ def studio(p):
     p.click('#new')
     p.click('#palette [data-op=SET]')
     p.click('#palette [data-op=LOOP]')
+    check('Easy echoes paired commands',p.inner_text('#lastCmd')=='LOOP 3\nENDLOOP')
     p.click('#palette [data-op=ADD]')
     p.click('#palette [data-op=PRINT]')
     p.click('#run')
@@ -315,7 +317,10 @@ def linked(p):
         assert re.fullmatch('http://127[.]0[.]0[.]1:[0-9]+/[a-f0-9]+/',url)
         p.goto(url)
         expect(p.locator('#syncState')).to_have_text('CMD подключён')
-        p.locator('#parts [data-op=ADD]').drag_to(p.locator('#map [data-op=END]'))
+        p.locator('#parts [data-op=ADD]').drag_to(p.locator('#command'))
+        check('drop directly on the CMD input appends a complete line once',
+              p.input_value('#command')=='' and p.inner_text('#lastCmd')=='ADD x 1'
+              and p.input_value('#editor').endswith('PRINT x\nADD x 1\nEND'))
         check('actual drag echoed in separate CMD',output.get(timeout=6)=='kubix > ADD x 1')
         native('run')
         check('native CMD runs the dragged draft',output.get(timeout=4)=='15')

@@ -252,6 +252,7 @@
     blocks.splice(index, 0, ...items);
     $('library').classList.remove('shown');
     editDone(index);
+    echo(items.map(blockLine).join('\n'));
     if (pair) {
       target = index + 1;
       $('workspace').children[target]?.classList.add('drop');
@@ -264,6 +265,7 @@
     const item = blocks.splice(i,1)[0];
     blocks.splice(j,0,item);
     editDone(j);
+    echo(blockLine(item));
   }
   function actionButton(text, title, handler) {
     const b = elem('button','',text);
@@ -357,6 +359,7 @@
           remember();
           blocks.splice(i,1);
           editDone();
+          echo('remove '+(i+1));
         }));
         row.append(controls);
       }
@@ -387,7 +390,7 @@
     all('#modes button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.mode === mode));
     $('flow').hidden = $('swap').hidden = !isSplit();
     $('library').classList.remove('shown');
-    $('echo').hidden = !isSplit() || isOpen() || !$('lastCmd').textContent;
+    $('echo').hidden = isOpen() || !$('lastCmd').textContent;
     $('workspace').hidden = isCore();
     $('textPanel').hidden = !isCore();
     if (isCore()) {
@@ -448,7 +451,7 @@
 
   function setOpen(open) {
     $('termHistory').hidden = !open;
-    $('echo').hidden = open || !isSplit() || !$('lastCmd').textContent;
+    $('echo').hidden = open || !$('lastCmd').textContent;
     $('toggleTerm').setAttribute('aria-expanded',open);
     $('chev').textContent = open ? '⌄' : '⌃';
     if (open) $('termHistory').scrollTop = $('termHistory').scrollHeight;
@@ -479,6 +482,7 @@
     $('lastCmd').textContent = note;
     $('echo').hidden = false;
     if (!isFull()) setOpen(false);
+    window.dispatchEvent(new Event('kubixedit'));
   }
   function command(text) {
     const line = text.trim();
@@ -490,7 +494,7 @@
     setOpen(true);
     appendLog('kubix > ' + line,'cmd');
     const cmd = line.toLowerCase();
-    if (cmd === 'clear') { $('termHistory').replaceChildren(); return; }
+    if (cmd === 'clear') { $('termHistory').replaceChildren(); $('lastCmd').textContent = ''; return; }
     if (cmd === 'exit') { full(false); setOpen(false); return; }
     if (cmd === 'split' || cmd === 'swap') {
       full(false);

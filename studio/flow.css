@@ -158,3 +158,6 @@ body:not([data-mode=SPLIT]) #buildApp{display:none}
 .preview iframe,.preview pre{margin:0;border:0;width:100%;height:100%;background:#101215;min-height:0}
 .preview pre{overflow:auto;padding:14px 18px}
 @media(max-width:760px){.buildGrid{display:block}#builder .config{width:100%}#builder{padding:14px}.preview{height:340px;margin-top:16px}}
+#terminal.drop .prompt{background:#26301b;box-shadow:inset 0 0 0 2px var(--lime)}
+#terminal.drop #command::placeholder{color:var(--lime)}
+#flow.dragging .choice{outline:2px dashed currentColor;outline-offset:3px}

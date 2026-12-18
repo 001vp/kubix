@@ -401,6 +401,9 @@ body:not([data-mode=SPLIT]) #buildApp{display:none}
 .preview iframe,.preview pre{margin:0;border:0;width:100%;height:100%;background:#101215;min-height:0}
 .preview pre{overflow:auto;padding:14px 18px}
 @media(max-width:760px){.buildGrid{display:block}#builder .config{width:100%}#builder{padding:14px}.preview{height:340px;margin-top:16px}}
+#terminal.drop .prompt{background:#26301b;box-shadow:inset 0 0 0 2px var(--lime)}
+#terminal.drop #command::placeholder{color:var(--lime)}
+#flow.dragging .choice{outline:2px dashed currentColor;outline-offset:3px}
 </style>
 </head>
 <body data-mode="SPLIT">
@@ -1279,7 +1282,7 @@ const LABELS = {
     clear:'Очистить', expand:'Развернуть консоль', collapse:'К редактору', close:'Закрыть',
     command:'Выполнить команду', input:'Команда или help', license:'Лицензия KUBIX',
     names:['Примеры','Сложение','Счётчик','Функция','Приветствие','Развилка','Мой сайт'],
-    paired:'CMD подключён',offline:'Нет связи с CMD',waiting:'CMD ждёт исправления',conflict:'Обе копии изменены. Сохрани файл и открой Studio заново.',
+    dropCmd:'Отпусти блок здесь, чтобы добавить команду', paired:'CMD подключён',offline:'Нет связи с CMD',waiting:'CMD ждёт исправления',conflict:'Обе копии изменены. Сохрани файл и открой Studio заново.',
     drag:'Перетащи блок на схему', build:'Собрать', swap:'Поменять местами',yes:'Да',no:'Нет',frozen:'Показана последняя рабочая схема',add:'Добавить блок',
     smaller:'Уменьшить',larger:'Увеличить',fit:'Подогнать схему',link:'Перейти к строке',
     custom:'Моя программа',
@@ -1323,7 +1326,7 @@ const LABELS = {
     clear:'Очистити', expand:'Розгорнути консоль', collapse:'До редактора', close:'Закрити',
     command:'Виконати команду', input:'Команда або help', license:'Ліцензія KUBIX',
     names:['Приклади','Додавання','Лічильник','Функція','Привітання','Розгалуження','Мій сайт'],
-    paired:'CMD підключено',offline:'Немає зв’язку з CMD',waiting:'CMD чекає виправлення',conflict:'Змінено обидві копії. Збережи файл і відкрий Studio знову.',
+    dropCmd:'Відпусти блок тут, щоб додати команду', paired:'CMD підключено',offline:'Немає зв’язку з CMD',waiting:'CMD чекає виправлення',conflict:'Змінено обидві копії. Збережи файл і відкрий Studio знову.',
     drag:'Перетягни блок на схему', build:'Зібрати', swap:'Поміняти місцями',yes:'Так',no:'Ні',frozen:'Показано останню робочу схему',add:'Додати блок',
     smaller:'Зменшити',larger:'Збільшити',fit:'Вмістити схему',link:'Перейти до рядка',
     custom:'Моя програма',
@@ -1366,7 +1369,7 @@ const LABELS = {
     collapse:'Back to editor', close:'Close', command:'Execute command',
     input:'Command or help', license:'KUBIX License',
     names:['Examples','Addition','Counter','Function','Greeting','Branching','My website'],
-    paired:'CMD connected',offline:'CMD offline',waiting:'CMD waiting for a fix',conflict:'Both drafts changed. Save your file and reopen Studio.',
+    dropCmd:'Drop a block here to append a command', paired:'CMD connected',offline:'CMD offline',waiting:'CMD waiting for a fix',conflict:'Both drafts changed. Save your file and reopen Studio.',
     drag:'Drag a block onto the diagram', build:'Build', swap:'Swap sides',yes:'Yes',no:'No',frozen:'Showing the last valid diagram',add:'Add block',
     smaller:'Zoom out',larger:'Zoom in',fit:'Fit diagram',link:'Go to line',
     custom:'My program',
@@ -1635,7 +1638,7 @@ function createFlow({$,elem,group,setTip,apply,report,echo}) {
       } else if (m) {
         line.dataset.group = group(m[2].toUpperCase());
         line.append(m[1],elem('b','',m[2]));
-        const rest = /^(.*?)(-?\d+|".*")$/.exec(m[3]);
+        const rest = /^(\s+(?:[A-Za-z][A-Za-z0-9_]*\s+)?)(-?\d+|".*")$/.exec(m[3]);
         if (rest && /\s$/.test(rest[1])) line.append(rest[1],elem('span','literal',rest[2]));
         else line.append(m[3]);
       } else line.textContent = row;
@@ -1809,6 +1812,7 @@ function createFlow({$,elem,group,setTip,apply,report,echo}) {
       e.dataTransfer.setData('text/plain',data.op || KUBIX.formatBlock(program.blocks[data.from]));
       e.dataTransfer.effectAllowed = data.op ? 'copy' : 'move';
       $('flow').classList.add('dragging');
+      $('command').placeholder = labels().dropCmd;
     };
     el.ondragend = finish;
   }
@@ -1816,6 +1820,7 @@ function createFlow({$,elem,group,setTip,apply,report,echo}) {
     dragging = null;
     clearDrop();
     $('flow').classList.remove('dragging');
+    $('command').placeholder = labels().input;
   }
   function perform(action,at,addElse=false) {
     if (issue || !program) return;
@@ -1863,14 +1868,14 @@ function createFlow({$,elem,group,setTip,apply,report,echo}) {
     }
     return {dest,at,after,addElse};
   }
-  for (const area of [port,$('codePad'),$('deleteBlock')]) {
+  for (const area of [port,$('codePad'),$('deleteBlock'),$('terminal')]) {
     area.addEventListener('dragover',e=>{
       if (!dragging || (area===$('deleteBlock') && dragging.op)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = dragging.op ? 'copy' : 'move';
       const {dest,after} = locate(e);
       clearDrop();
-      target = area===$('deleteBlock') ? area : dest;
+      target = area===$('deleteBlock') || area===$('terminal') ? area : dest;
       target.classList.add('drop');
       target.classList.toggle('after',after);
     });
@@ -1880,7 +1885,10 @@ function createFlow({$,elem,group,setTip,apply,report,echo}) {
       e.preventDefault();
       const data = dragging, {at,addElse} = locate(e);
       finish();
-      if (area===$('deleteBlock')) {
+      if (area===$('terminal')) {
+        // Dropping into CMD is equivalent to appending an instruction before END.
+        perform(data,program.blocks.length-1);
+      } else if (area===$('deleteBlock')) {
         if (!data.op) perform({...data,remove:true},at);
       } else perform(data,at,addElse);
     });
@@ -1900,9 +1908,13 @@ function pairStudio({read,receive,status,valid}) {
   if (document.body.dataset.paired!=='true') return;
   const headers = {'X-KUBIX':'studio','Content-Type':'application/json'};
   let base = read(), rev, conflict = false;
+  let timer,busy=false,pending=false;
   async function sync() {
+    if (conflict) return;
+    if (busy) {pending=true;return;}
+    clearTimeout(timer);
+    busy=true;
     try {
-      if (conflict) return;
       const local = read();
       const dirty = local !== base;
       if (dirty && !valid()) {status('waiting');return;}
@@ -1921,8 +1933,13 @@ function pairStudio({read,receive,status,valid}) {
       rev=state.rev;
       status('paired');
     } catch {status('offline');}
-    finally {if (!conflict) setTimeout(sync,350);}
+    finally {
+      busy=false;
+      if (!conflict) timer=setTimeout(sync,pending?0:500);
+      pending=false;
+    }
   }
+  window.addEventListener('kubixedit',sync);
   sync();
 }
 
@@ -2228,6 +2245,7 @@ function setupBuild({$,download,get}) {
     blocks.splice(index, 0, ...items);
     $('library').classList.remove('shown');
     editDone(index);
+    echo(items.map(blockLine).join('\n'));
     if (pair) {
       target = index + 1;
       $('workspace').children[target]?.classList.add('drop');
@@ -2240,6 +2258,7 @@ function setupBuild({$,download,get}) {
     const item = blocks.splice(i,1)[0];
     blocks.splice(j,0,item);
     editDone(j);
+    echo(blockLine(item));
   }
   function actionButton(text, title, handler) {
     const b = elem('button','',text);
@@ -2333,6 +2352,7 @@ function setupBuild({$,download,get}) {
           remember();
           blocks.splice(i,1);
           editDone();
+          echo('remove '+(i+1));
         }));
         row.append(controls);
       }
@@ -2363,7 +2383,7 @@ function setupBuild({$,download,get}) {
     all('#modes button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.mode === mode));
     $('flow').hidden = $('swap').hidden = !isSplit();
     $('library').classList.remove('shown');
-    $('echo').hidden = !isSplit() || isOpen() || !$('lastCmd').textContent;
+    $('echo').hidden = isOpen() || !$('lastCmd').textContent;
     $('workspace').hidden = isCore();
     $('textPanel').hidden = !isCore();
     if (isCore()) {
@@ -2424,7 +2444,7 @@ function setupBuild({$,download,get}) {
 
   function setOpen(open) {
     $('termHistory').hidden = !open;
-    $('echo').hidden = open || !isSplit() || !$('lastCmd').textContent;
+    $('echo').hidden = open || !$('lastCmd').textContent;
     $('toggleTerm').setAttribute('aria-expanded',open);
     $('chev').textContent = open ? '⌄' : '⌃';
     if (open) $('termHistory').scrollTop = $('termHistory').scrollHeight;
@@ -2455,6 +2475,7 @@ function setupBuild({$,download,get}) {
     $('lastCmd').textContent = note;
     $('echo').hidden = false;
     if (!isFull()) setOpen(false);
+    window.dispatchEvent(new Event('kubixedit'));
   }
   function command(text) {
     const line = text.trim();
@@ -2466,7 +2487,7 @@ function setupBuild({$,download,get}) {
     setOpen(true);
     appendLog('kubix > ' + line,'cmd');
     const cmd = line.toLowerCase();
-    if (cmd === 'clear') { $('termHistory').replaceChildren(); return; }
+    if (cmd === 'clear') { $('termHistory').replaceChildren(); $('lastCmd').textContent = ''; return; }
     if (cmd === 'exit') { full(false); setOpen(false); return; }
     if (cmd === 'split' || cmd === 'swap') {
       full(false);

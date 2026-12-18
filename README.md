@@ -10,7 +10,7 @@ Drag a block onto the diagram and see the matching code appear in the editor and
 
 On Windows, extract the portable ZIP and double-click `KUBIX-Studio.cmd`. Leave the console open. From an existing KUBIX CMD 0.7 session type `studio`. If the browser does not open automatically, use the local URL printed in CMD. Open `index.html` directly for browser-only editing with its own built-in CMD.
 
-1. Click **+** to start with START and END. Drag **SET**, **ADD** and **PRINT** onto END, one at a time. Dropping a block commits it immediately. The matching command appears in CMD.
+1. Click **+** to start with START and END. Drag **SET**, **ADD** and **PRINT** onto END or directly onto the `kubix >` prompt, one at a time. Dropping a block commits it immediately. The matching command appears in CMD.
 2. Click **Run** or enter `run` in the linked console. The result is **11**. Change the ADD value to 9. Run again for **19**.
 3. Try the branching example. Drop an action onto Yes or No to choose an arm. Drop at the top or bottom of an existing block to insert before or after it. You can drag entire loops and conditions. Click a command name to select its source and use the × in the diagram header to delete the selection.
 4. On small screens, tap a command to insert it after the selected block. Tap IF or LOOP to select the start of that region first. The swap button reverses pane order.

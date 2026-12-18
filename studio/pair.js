@@ -4,9 +4,13 @@ function pairStudio({read,receive,status,valid}) {
   if (document.body.dataset.paired!=='true') return;
   const headers = {'X-KUBIX':'studio','Content-Type':'application/json'};
   let base = read(), rev, conflict = false;
+  let timer,busy=false,pending=false;
   async function sync() {
+    if (conflict) return;
+    if (busy) {pending=true;return;}
+    clearTimeout(timer);
+    busy=true;
     try {
-      if (conflict) return;
       const local = read();
       const dirty = local !== base;
       if (dirty && !valid()) {status('waiting');return;}
@@ -25,7 +29,12 @@ function pairStudio({read,receive,status,valid}) {
       rev=state.rev;
       status('paired');
     } catch {status('offline');}
-    finally {if (!conflict) setTimeout(sync,350);}
+    finally {
+      busy=false;
+      if (!conflict) timer=setTimeout(sync,pending?0:500);
+      pending=false;
+    }
   }
+  window.addEventListener('kubixedit',sync);
   sync();
 }

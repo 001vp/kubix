@@ -59,7 +59,7 @@ function createFlow({$,elem,group,setTip,apply,report,echo}) {
       } else if (m) {
         line.dataset.group = group(m[2].toUpperCase());
         line.append(m[1],elem('b','',m[2]));
-        const rest = /^(.*?)(-?\d+|".*")$/.exec(m[3]);
+        const rest = /^(\s+(?:[A-Za-z][A-Za-z0-9_]*\s+)?)(-?\d+|".*")$/.exec(m[3]);
         if (rest && /\s$/.test(rest[1])) line.append(rest[1],elem('span','literal',rest[2]));
         else line.append(m[3]);
       } else line.textContent = row;
@@ -233,6 +233,7 @@ function createFlow({$,elem,group,setTip,apply,report,echo}) {
       e.dataTransfer.setData('text/plain',data.op || KUBIX.formatBlock(program.blocks[data.from]));
       e.dataTransfer.effectAllowed = data.op ? 'copy' : 'move';
       $('flow').classList.add('dragging');
+      $('command').placeholder = labels().dropCmd;
     };
     el.ondragend = finish;
   }
@@ -240,6 +241,7 @@ function createFlow({$,elem,group,setTip,apply,report,echo}) {
     dragging = null;
     clearDrop();
     $('flow').classList.remove('dragging');
+    $('command').placeholder = labels().input;
   }
   function perform(action,at,addElse=false) {
     if (issue || !program) return;
@@ -287,14 +289,14 @@ function createFlow({$,elem,group,setTip,apply,report,echo}) {
     }
     return {dest,at,after,addElse};
   }
-  for (const area of [port,$('codePad'),$('deleteBlock')]) {
+  for (const area of [port,$('codePad'),$('deleteBlock'),$('terminal')]) {
     area.addEventListener('dragover',e=>{
       if (!dragging || (area===$('deleteBlock') && dragging.op)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = dragging.op ? 'copy' : 'move';
       const {dest,after} = locate(e);
       clearDrop();
-      target = area===$('deleteBlock') ? area : dest;
+      target = area===$('deleteBlock') || area===$('terminal') ? area : dest;
       target.classList.add('drop');
       target.classList.toggle('after',after);
     });
@@ -304,7 +306,10 @@ function createFlow({$,elem,group,setTip,apply,report,echo}) {
       e.preventDefault();
       const data = dragging, {at,addElse} = locate(e);
       finish();
-      if (area===$('deleteBlock')) {
+      if (area===$('terminal')) {
+        // Dropping into CMD is equivalent to appending an instruction before END.
+        perform(data,program.blocks.length-1);
+      } else if (area===$('deleteBlock')) {
         if (!data.op) perform({...data,remove:true},at);
       } else perform(data,at,addElse);
     });

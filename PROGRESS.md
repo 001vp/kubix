@@ -28,3 +28,10 @@ Standalone public branding: KUBIX STUDIO. New KUBIX-STUDIO project format; both 
 - Adopted the KUBIX Personal & Learning License 1.0. Type `license` in CMD for the text. There is no key server, activation requirement or telemetry.
 - Verified 61 legacy checks plus 46 new Node tests locally. Tested the Windows launcher, bundled runtime, offline HTML, layout, drag and drop, loading, stepping and the embedded console on GitHub Actions. Earlier CI failures were resolved by using the installed Chrome browser, resetting the viewport per suite and replacing a string-based Playwright wait with locator assertions. See the KUBIX checks run on the relevant commit for the exact results of each build.
 - Native Windows smoke tests use a hosted runner, not a physical Windows 11 device. Browser viewport checks do not replace touch-device testing. No AEGIS integration, payments or production changes.
+
+## KUBIX Studio and CMD 0.7.0 — 2026-12-18
+
+- Split opens with a live branch diagram on the left and editable KUBIX source on the right. Select a line, drop blocks into either arm, move a region, inspect a step or reverse the panes. Source mapping keeps comments and blank lines in the right places.
+- Dragging a block writes its command into the embedded CMD. The Windows Studio launcher pairs one editor with a native CMD session over loopback. It exchanges program text only. Valid edits reset execution. Closing CMD stops the local connection.
+- Build translates verified IR into JavaScript or a standalone HTML app or page. A sandboxed preview and a rate calculator let the author inspect the result and work out their own price. No payment processing, provider rates or live deployment are included.
+- Tests cover the Node engine, CLI, generated output, local pairing, desktop and small-screen browser layouts, Windows paths with spaces and the portable package. See the checks on the release commit for results. Windows checks use a hosted runner. The linked browser test uses Chrome on Linux.
