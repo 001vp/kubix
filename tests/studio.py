@@ -1,10 +1,8 @@
 """Run on real local files with Playwright Chromium. No web server needed."""
 import json
 import os
-import sys
-import tempfile
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = (ROOT / 'index.html').as_uri()
@@ -49,7 +47,7 @@ def base(p):
     parsed = json.loads(data)
     p.select_option('#examples','1')
     load(p, 'counter.kbx.json', data.decode())
-    p.wait_for_function("document.querySelectorAll('#workspace article').length===6")
+    expect(p.locator('#workspace article')).to_have_count(6)
     p.click('#run')
     check('save and restore', parsed['format']=='KUBIX-STUDIO' and p.inner_text('#output')=='16')
     with p.expect_download() as download:
@@ -57,7 +55,7 @@ def base(p):
     check('source download', 'ADD x 1' in Path(download.value.path()).read_text())
     p.select_option('#lang', 'EN')
     load(p, 'bad.json', '{}')
-    p.wait_for_function("document.querySelector('#status').textContent==='Invalid project'")
+    expect(p.locator('#status')).to_have_text('Invalid project')
     check('invalid upload preserves program', p.locator('#workspace article').count()==6)
     p.select_option('#lang','UA')
     check('Ukrainian labels', p.inner_text('#save')=='Зберегти проєкт')
@@ -78,7 +76,7 @@ def functions(p):
             {'op':'SET','key':'x','value':0},{'op':'CALL','key':'inc'},{'op':'CALL','key':'inc'},
             {'op':'PRINT','key':'x'},{'op':'END'}]
     load(p, 'func.json', json.dumps({'format':'MRX-LOGOS-STUDIO','version':1,'blocks':blocks}))
-    p.wait_for_function("document.querySelectorAll('#workspace article').length===9")
+    expect(p.locator('#workspace article')).to_have_count(9)
     p.click('#run')
     check('legacy LOGOS project', p.inner_text('#output')=='2')
 
@@ -124,7 +122,7 @@ def studio(p):
     check('IR view', 'LOOP' in p.inner_text('#ir'))
     p.click('.tabs [data-tab=source]')
     load(p, 'greeting.kbx', 'START\nSET s "<b>вітаю</b>"\nPRINT s\nEND')
-    p.wait_for_function("document.querySelectorAll('#workspace article').length===4")
+    expect(p.locator('#workspace article')).to_have_count(4)
     p.click('#run')
     check('literal text import', p.inner_text('#output')=='<b>вітаю</b>' and not p.locator('#output b').count())
     p.select_option('#examples','1')
