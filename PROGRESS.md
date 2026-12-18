@@ -20,3 +20,11 @@ Current verification: 60 Node checks passed; embedded compiler, save codec, old-
 
 ## Public repository — KUBIX 0.5.1
 Standalone public branding: KUBIX STUDIO. New KUBIX-STUDIO project format; both earlier format identifiers remain accepted. 61 Node checks passed, embedded scripts and codec tested. New browser run remains unverified (Chromium unavailable locally). Historical browser logs are from earlier versions. 
+
+## KUBIX Studio and CMD 0.6.0 — 2026-12-18
+
+- Added a shared text parser, checked IR v1, a separate VM, source mapping, step, resume, trace and variable inspection. The original project formats remain readable. The runtime enforces an additional 1 MiB UTF-8 output bound.
+- Added interactive KUBIX CMD on Windows and in the standalone browser editor, file commands for the native CLI and RU / UA / EN help. Easy, Pro and Core share one program. Added undo, redo and portable Windows x64 packaging with matching Node.js notices.
+- Adopted the KUBIX Personal & Learning License 1.0. Type `license` in CMD for the text. There is no key server, activation requirement or telemetry.
+- Verified 61 legacy checks plus 46 new Node tests locally. Tested the Windows launcher, bundled runtime, offline HTML, layout, drag and drop, loading, stepping and the embedded console on GitHub Actions. Earlier CI failures were resolved by using the installed Chrome browser, resetting the viewport per suite and replacing a string-based Playwright wait with locator assertions. See the KUBIX checks run on the relevant commit for the exact results of each build.
+- Native Windows smoke tests use a hosted runner, not a physical Windows 11 device. Browser viewport checks do not replace touch-device testing. No AEGIS integration, payments or production changes.

@@ -33,7 +33,7 @@
   const hasName = op => ['SET','ADD','IF','PRINT','FUNC','CALL'].includes(op);
   const hasValue = op => ['SET','ADD','IF','LOOP'].includes(op);
   const lang = () => $('lang').value;
-  const terminal = KUBIXConsole.create({license: KUBIX_LICENSE});
+  const terminal = KUBIXConsole.create({license: KUBIX_LICENSE, browser: true});
   let draft = demos[1], blocks = K.parse(draft), undo = [], redo = [];
   let dragged = null, inputHistory = [], historyIndex = 0, scrollTo = null;
   const compact = () => window.matchMedia('(max-width: 900px)').matches;
@@ -83,6 +83,7 @@
   }
   function localize() {
     t = languages[lang()];
+    terminal.setLanguage(lang());
     document.documentElement.lang = lang() === 'UA' ? 'uk' : lang().toLowerCase();
     all('[data-t]').forEach(e => e.textContent = t[e.dataset.t]);
     all('[data-tip]').forEach(e => setTip(e, t[e.dataset.tip]));
@@ -472,6 +473,11 @@
     try {
       if (issue && /^(run|continue|step|trace|check|ir)(\s|$)/i.test(line)) throw issue;
       const response = terminal.execute(line);
+      if (terminal.language() !== lang()) {
+        $('lang').value = terminal.language();
+        localize();
+        render();
+      }
       const next = terminal.source();
       if (next !== draft) {
         remember();

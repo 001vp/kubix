@@ -37,6 +37,80 @@
     'CALL inc                Expand a function at its call site'
   ].join('\n');
 
+  const guides = {
+    RU: [
+      'demo          Загрузить и запустить пример со счётчиком',
+      'new           Начать пустую программу',
+      'SET x 10      Задать значение x',
+      'ADD x 5       Прибавить к x число 5',
+      'PRINT x       Вывести x при запуске',
+      'list          Показать программу с номерами строк',
+      'replace 2 SET x 9    Изменить строку 2',
+      'remove 2 / undo      Удалить строку 2 или отменить правку',
+      'check / ir    Проверить программу или показать инструкции VM',
+      'run / trace   Запустить с начала или показать каждый шаг',
+      'step 2        Выполнить два шага. По умолчанию один, максимум 100',
+      'vars          Посмотреть переменные',
+      'continue      Продолжить выполнение до конца',
+      'reset         Вернуться к началу программы',
+      'license       Показать условия лицензии',
+      'clear / exit  Очистить консоль или выйти',
+      'lang ru / lang ua / lang en    Язык справки',
+      'help blocks   Справка по блокам'
+    ],
+    UA: [
+      'demo          Завантажити і запустити приклад із лічильником',
+      'new           Почати порожню програму',
+      'SET x 10      Задати значення x',
+      'ADD x 5       Додати до x число 5',
+      'PRINT x       Вивести x під час запуску',
+      'list          Показати програму з номерами рядків',
+      'replace 2 SET x 9    Змінити рядок 2',
+      'remove 2 / undo      Видалити рядок 2 або скасувати зміну',
+      'check / ir    Перевірити програму або показати інструкції VM',
+      'run / trace   Запустити з початку або показати кожний крок',
+      'step 2        Виконати два кроки. Типово один, щонайбільше 100',
+      'vars          Переглянути змінні',
+      'continue      Продовжити виконання до кінця',
+      'reset         Повернутися на початок програми',
+      'license       Показати умови ліцензії',
+      'clear / exit  Очистити консоль або вийти',
+      'lang ru / lang ua / lang en    Мова довідки',
+      'help blocks   Довідка про блоки'
+    ]
+  };
+  const blockGuides = {
+    RU: [
+      'START … END       Начало и конец. CMD добавляет их сам',
+      'SET n 1           Целое число или текст в кавычках, например SET s "Привет"',
+      'ADD n 2           Прибавить 2 к числу n',
+      'PRINT n           Показать значение переменной n',
+      'IF n 3 / ELSE / ENDIF   Действия для n = 3 и для остальных случаев',
+      'LOOP 5 / ENDLOOP        Повторить действия 5 раз',
+      'FUNC inc / ENDFUNC      Объявить функцию inc',
+      'CALL inc                Вызвать функцию inc'
+    ],
+    UA: [
+      'START … END       Початок і кінець. CMD додає їх автоматично',
+      'SET n 1           Ціле число або текст у лапках, наприклад SET s "Привіт"',
+      'ADD n 2           Додати 2 до числа n',
+      'PRINT n           Показати значення змінної n',
+      'IF n 3 / ELSE / ENDIF   Дії для n = 3 та для інших випадків',
+      'LOOP 5 / ENDLOOP        Повторити дії 5 разів',
+      'FUNC inc / ENDFUNC      Оголосити функцію inc',
+      'CALL inc                Викликати функцію inc'
+    ]
+  };
+  function guide(lang, blocks, browser) {
+    if (blocks) return blockGuides[lang]?.join('\n') ?? blockHelp;
+    const fileHelp = browser
+      ? 'load  ·  save  ·  export'
+      : 'load lesson.kbx  ·  save lesson.json  ·  export lesson.kbx';
+    const text = guides[lang] ? ['KUBIX CMD ' + K.version + '  |  001VP', ...guides[lang]].join('\n')
+      : help + '\nlang ru / lang ua / lang en   Help language';
+    return text + '\n\n' + fileHelp;
+  }
+
   function describe(event, locations) {
     const loc = locations[event.pc];
     const origin = loc ? 'L' + loc.line + (loc.call ? ' (CALL L' + loc.call + ')' : '') : 'IR ' + event.pc;
@@ -46,7 +120,14 @@
     return text;
   }
 
-  function create({source = EMPTY, license = ''} = {}) {
+  function create({source = EMPTY, license = '', language = 'EN', browser = false} = {}) {
+    let lang = 'EN';
+    function setLanguage(value) {
+      const choice = String(value).toUpperCase();
+      if (!['RU','UA','EN'].includes(choice)) throw Error('lang ru | ua | en');
+      lang = choice;
+    }
+    setLanguage(language);
     let draft = source, history = [], program, vm, event;
     function rewind() {
       program = vm = event = null;
@@ -108,7 +189,8 @@
       const arg = text.slice(first.length).trim();
       const sourceRows = () => draft.trim().split(/\r\n?|\n/);
       const exact = () => { if (arg) throw Error('Unexpected argument'); };
-      if (cmd === 'help' || cmd === '?') return arg.toLowerCase() === 'blocks' ? blockHelp : help;
+      if (cmd === 'help' || cmd === '?') return guide(lang, arg.toLowerCase() === 'blocks', browser);
+      if (cmd === 'lang') { setLanguage(arg); return guide(lang, false, browser); }
       if (cmd === 'version') return 'KUBIX CMD ' + K.version;
       if (cmd === 'license') return license.trim();
       if (cmd === 'new') { exact(); change(EMPTY); return 'OK'; }
@@ -156,10 +238,10 @@
       change(rows.join('\n'));
       return 'OK';
     }
-    return Object.freeze({execute, snapshot, setSource: change, source: () => draft});
+    return Object.freeze({execute, snapshot, setLanguage, language: () => lang, setSource: change, source: () => draft});
   }
 
-  const api = Object.freeze({create, help, describe, DEMO});
+  const api = Object.freeze({create, help, guide, describe, DEMO});
   if (typeof module !== 'undefined') module.exports = api;
   else root.KUBIXConsole = api;
 })(globalThis);

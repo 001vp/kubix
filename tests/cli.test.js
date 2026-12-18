@@ -62,3 +62,15 @@ test('large and malformed byte input rejected', () => {
   cmd(['run','-'], ' '.repeat(1400001), 1);
   cmd(['run','-'], Buffer.from([255,255]), 1);
 });
+
+test('help is available in three languages in one session', () => {
+  const out = cmd([], 'lang ru\nhelp blocks\nlang ua\nhelp blocks\nlang en\nhelp blocks\nexit\n').stdout;
+  for (const phrase of ['Начало и конец','Початок і кінець','Program boundaries']) {
+    a.ok(out.includes(phrase));
+  }
+  a.match(cmd(['help','ua']).stdout, /лічильником/);
+});
+test('exit stops piped instructions too', () => {
+  const out = cmd([], 'exit\ndemo\n').stdout;
+  a.equal(out,'');
+});

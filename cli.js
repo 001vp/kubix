@@ -8,6 +8,8 @@ const K = require('./core');
 const Project = require('./project');
 const CMD = require('./console');
 const license = fs.readFileSync(path.join(__dirname, 'LICENSE'), 'utf8').trim();
+const locale = Intl.DateTimeFormat().resolvedOptions().locale.split('-')[0];
+const language = locale === 'ru' ? 'RU' : locale === 'uk' ? 'UA' : 'EN';
 const maxBytes = K.limits.input * 4;
 const banner = 'KUBIX CMD ' + K.version + '  |  001VP  |  ' + license.split(/\r?\n/)[0];
 const usage = [
@@ -79,19 +81,21 @@ function repl() {
   const tty = Boolean(process.stdin.isTTY && process.stdout.isTTY);
   const color = tty && !process.env.NO_COLOR && process.env.TERM !== 'dumb';
   const accent = s => color ? '\x1b[38;2;220;250;58m' + s + '\x1b[0m' : s;
-  const cmd = CMD.create({license});
+  const cmd = CMD.create({license, language});
   const rl = readline.createInterface({input: process.stdin, output: process.stdout,
     terminal: tty, crlfDelay: Infinity, historySize: 60, removeHistoryDuplicates: true});
   if (tty) {
     process.stdout.write('\n  ' + accent('KUBIX CMD') + '  ' + K.version + '   /   001VP\n');
     print('  ' + license.split(/\r?\n/)[0]);
-    print('  demo  ·  help  ·  license  ·  exit\n');
+    print('  demo  ·  help  ·  lang ru / ua / en  ·  license  ·  exit\n');
     rl.setPrompt(accent('kubix > '));
     rl.prompt();
   }
+  let closed = false;
   rl.on('line', line => {
+    if (closed) return;
     const text = line.trim();
-    if (text.toLowerCase() === 'exit') { rl.close(); return; }
+    if (text.toLowerCase() === 'exit') { closed = true; rl.close(); return; }
     try {
       const fileOp = /^(load|save|export)(?:\s+(.+))?$/i.exec(text);
       if (fileOp) {
@@ -129,6 +133,9 @@ function main(args) {
   if (args.length === 1 && /\.(kbx|logos|json|kbi)$/i.test(verb)) {
     name = verb;
     verb = 'run';
+  }
+  if (verb === 'help' && args.length === 2 && ['ru','ua','en'].includes(name.toLowerCase())) {
+    return print(CMD.guide(name.toUpperCase(), false, false));
   }
   if (args.length === 1) {
     if (['-h', '--help', 'help'].includes(verb)) return print(usage);

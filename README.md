@@ -34,7 +34,7 @@ vars
 continue
 ```
 
-At the pause, x is 10. Continuing prints 15. Type `help` for console commands, `help blocks` for the language, or `license` for the full terms. CMD edits and runs KUBIX programs. It does not execute operating-system commands.
+At the pause, x is 10. Continuing prints 15. Use `lang ru`, `lang ua` or `lang en` for localized help. Type `help` for console commands, `help blocks` for the language, or `license` for the full terms. CMD edits and runs KUBIX programs. It does not execute operating-system commands.
 
 ### Run from PowerShell
 
