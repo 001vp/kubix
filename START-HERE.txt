@@ -1,26 +1,42 @@
-KUBIX Studio 0.6.0   /   001VP
+KUBIX Studio 0.7.0   /   001VP
 
 RU
-Распакуй весь ZIP в одну папку. Дважды нажми kubix.cmd, чтобы открыть
-консоль. Введи lang ru для справки, затем demo и list. Чтобы выполнить программу по шагам,
-введи reset, затем step 2, vars и continue.
-Для редактора открой index.html. Для консоли в браузере открой KUBIX-CMD.html.
-Лицензия доступна по команде license и в файле LICENSE.
+1. Распакуй весь ZIP. Открой KUBIX-Studio.cmd. Оставь окно CMD открытым.
+   Studio откроется в браузере. Если вкладка не появилась, скопируй
+   локальный адрес из окна CMD. Адрес действует до выхода из консоли.
+2. Нажми +. Перетащи SET, ADD и PRINT по очереди на блок END.
+   Справа появится код, внизу и в окне CMD — команды. Введи run.
+   Получится 11. Отдельно подтверждать каждую команду не нужно.
+3. Нажми «Сохранить проект» для JSON или «↓ .kbx» для исходника.
+   «Собрать» создаёт HTML или JavaScript. Расчёт стоимости по твоим
+   ставкам не публикует сайт и не списывает деньги.
+4. Для работы без отдельного окна открой index.html. Если ты уже
+   в новой версии kubix.cmd, введи studio для связи с редактором.
+   Условия лицензии доступны по команде license.
 
 UA
-Розпакуй весь ZIP в одну папку. Відкрий kubix.cmd. Введи lang ua для
-довідки, потім demo і list. Щоб виконати програму крок за кроком, введи reset, потім step 2,
-vars і continue. Редактор відкривається через index.html, консоль у
-браузері — через KUBIX-CMD.html. Умови доступні за командою license.
+1. Розпакуй весь ZIP. Відкрий KUBIX-Studio.cmd і залиш вікно CMD
+   відкритим. Якщо вкладка не відкрилася, скопіюй локальну адресу з CMD.
+2. Натисни +. Перетягни SET, ADD і PRINT по черзі на END. Код з’явиться
+   праворуч і в CMD. Введи run. Результат — 11.
+3. «Зберегти проєкт» завантажує JSON, «↓ .kbx» — вихідний код.
+   «Зібрати» створює HTML або JavaScript. Розрахунок вартості не
+   публікує сайт і не списує гроші.
+4. Відкрий index.html для окремої роботи в браузері. Команда studio
+   відкриває редактор із kubix.cmd. Команда license показує ліцензію.
 
 EN
-Extract the entire ZIP. Double-click kubix.cmd. Type demo and then list.
-For a step-by-step run enter reset, step 2, vars and continue, in order.
-Open index.html for Studio or KUBIX-CMD.html for a browser console.
+1. Extract the entire ZIP. Run KUBIX-Studio.cmd. Leave CMD open.
+   If no browser opens, use the local URL printed by CMD.
+2. Click +. Drag SET, ADD and PRINT onto END in that order. Watch the
+   code appear in Studio and CMD. Enter run to get 11.
+3. Save the project as JSON or download the .kbx source. Build exports
+   HTML or JavaScript. The estimate uses your rates. Nothing is billed
+   or published.
+4. Open index.html for browser-only editing. Type studio inside kubix.cmd
+   to connect the editor. Use license for the full license text.
 
 KUBIX Personal & Learning License 1.0
-Type license to read the terms. The portable Windows x64 build includes
-Node.js with separate notices in runtime/LICENSE. Source checkouts use
-an installed Node.js 22+ or open the browser console on double-click.
-
+The portable Windows x64 build includes Node.js with separate notices
+in runtime/LICENSE. Source checkouts need Node.js 22+ for native CMD.
 https://github.com/001vp/kubix

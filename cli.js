@@ -117,7 +117,11 @@ function repl(studio=false) {
       if (tty) rl.prompt(true);
     } catch (err) {connected=null;error(err);}
   }
-  rl.on('close',()=>{closed=true;connected?.then(link=>link.close(),()=>{});});
+  rl.on('close',()=>{
+    closed=true;
+    process.stdin.unref?.();
+    connected?.then(link=>link.close(),()=>{});
+  });
   if (studio) cmd.setSource(fs.readFileSync(path.join(__dirname,'examples','branch.kbx'),'utf8').trim(),false);
   if (tty) {
     process.stdout.write('\n  ' + accent('KUBIX CMD') + '  ' + K.version + '   /   001VP\n');

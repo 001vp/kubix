@@ -47,6 +47,10 @@ jobs:
           call "release\KUBIX Windows x64\kubix.cmd" demo > portable.txt || exit /b 1
           fc /L portable.txt expected.txt || exit /b 1
           if not exist "release\KUBIX Windows x64\KUBIX-Studio.cmd" exit /b 1
+          (echo run&echo exit) | "release\KUBIX Windows x64\KUBIX-Studio.cmd" | findstr /C:"15" || exit /b 1
+          call "release\KUBIX Windows x64\kubix.cmd" build examples\counter.kbx "demo build.js" || exit /b 1
+          "release\KUBIX Windows x64\runtime\node.exe" "demo build.js" > generated.txt || exit /b 1
+          fc /L generated.txt expected.txt || exit /b 1
           (echo lang en&echo split&echo SET x 42&echo exit) | "release\KUBIX Windows x64\kubix.cmd" | findstr /L /C:"[SET x 42]" || exit /b 1
           call "release\KUBIX Windows x64\kubix.cmd" license | findstr /C:"KUBIX Personal" || exit /b 1
       - name: Portable ZIP
