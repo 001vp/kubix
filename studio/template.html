@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none';">
+  <title>KUBIX Studio</title>
+  <style>/*STYLE*/</style>
+</head>
+<body data-mode="PRO">
+  <header>
+    <div class="brand"><div class="cube" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h1>KUBIX<span> Studio</span></h1>
+    </div>
+    <div class="modes" id="modes" role="group" aria-label="Studio">
+      <button data-mode="EASY">Easy</button><button data-mode="PRO" aria-pressed="true">Pro</button><button data-mode="CORE">Core</button>
+    </div>
+    <div class="util">
+      <button id="load" data-t="load"></button><input type="file" id="file" accept=".json,.kbx,.logos,application/json,text/plain" hidden>
+      <button id="save" class="outline" data-t="save"></button>
+      <select id="lang" aria-label="Language"><option>RU</option><option>UA</option><option>EN</option></select>
+    </div>
+  </header>
+  <main>
+    <aside id="library">
+      <div class="sidehead"><h2 data-t="blocks"></h2><button id="hideBlocks" class="mobile" data-tip="close">×</button></div>
+      <p id="hint" data-t="hint"></p>
+      <div id="palette"></div>
+      <div id="easyInfo" data-t="easyInfo" hidden></div>
+    </aside>
+    <section class="design">
+      <div class="tools">
+        <div class="projectName">
+          <button id="new" data-tip="new" class="square">＋</button>
+          <select id="examples" data-tip="examples"></select>
+        </div>
+        <div class="editing">
+          <button id="undo" class="square" data-tip="undo">↶</button>
+          <button id="redo" class="square" data-tip="redo">↷</button>
+        </div>
+        <div class="runTools">
+          <button class="mobile" id="openBlocks" data-t="blocks"></button>
+          <button id="reset" class="square" data-tip="reset">↺</button>
+          <button id="step" class="outline"><span class="stepIcon" aria-hidden="true"></span><span data-t="step"></span></button>
+          <button id="run" class="lime"><span class="play" aria-hidden="true"></span><span data-t="run"></span></button>
+        </div>
+      </div>
+      <div class="board" id="board">
+        <div id="workspace"></div>
+        <div id="textPanel" hidden>
+          <div class="sourceHead"><span>program.kbx</span><span>UTF-8</span></div>
+          <div class="editor"><pre id="lineNos" aria-hidden="true"></pre>
+            <textarea id="editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="KUBIX source"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="foot">
+        <span id="status" role="status"></span>
+        <small id="position"></small>
+      </div>
+    </section>
+    <aside id="inspector">
+      <section class="outputArea">
+        <div class="sidehead"><h2 data-t="output"></h2><span id="stepCount"></span></div>
+        <pre id="output" tabindex="0" aria-live="polite"></pre>
+        <div id="registers"></div>
+      </section>
+      <section id="inspect">
+        <div class="tabs">
+          <button data-tab="source" data-t="source" aria-pressed="true"></button>
+          <button data-tab="ir">IR</button>
+          <button id="export" data-tip="export">↓ .kbx</button>
+        </div>
+        <pre id="source" tabindex="0"></pre><pre id="ir" tabindex="0" hidden></pre>
+      </section>
+    </aside>
+  </main>
+  <section id="terminal">
+    <div class="termHead">
+      <button id="toggleTerm" aria-expanded="false"><b class="promptSign">&gt;_</b> KUBIX CMD <span id="chev">⌃</span></button>
+      <span id="termHint" data-t="termHint"></span>
+      <span class="space"></span>
+      <button data-command="help">help</button><button data-command="clear" data-t="clear"></button>
+      <button id="expand" data-tip="expand">⤢</button>
+    </div>
+    <div id="termHistory" role="log" aria-live="polite" tabindex="0" hidden></div>
+    <div class="prompt"><label for="command">kubix &gt;</label>
+      <input id="command" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="8192">
+      <button id="enter" data-tip="command">↵</button>
+    </div>
+    <div class="terminalFoot"><span id="build"></span><button id="license" data-t="license"></button></div>
+  </section>
+  <dialog id="terms"><button id="closeTerms" class="square" data-tip="close">×</button><pre id="termsBody"></pre></dialog>
+  <!--BUNDLE-->
+</body>
+</html>

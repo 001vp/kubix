@@ -6,11 +6,16 @@
   "author": "001VP",
   "license": "SEE LICENSE IN LICENSE",
   "main": "core.js",
-  "bin": { "kubix": "cli.js" },
-  "engines": { "node": ">=22" },
+  "bin": {
+    "kubix": "cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node cli.js",
     "test:legacy": "node test.js && node project-test.js && node conditions-test.js && node loop-test.js && node func-test.js",
-    "test": "npm run test:legacy && node --test tests/engine.test.js tests/cli.test.js"
+    "test": "node scripts/build.js --check && node scripts/run-checks.js && npm run test:legacy && node --test tests/engine.test.js tests/cli.test.js",
+    "build": "node scripts/build.js"
   }
 }

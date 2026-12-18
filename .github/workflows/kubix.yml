@@ -15,10 +15,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - run: npm test
@@ -26,6 +26,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: |
+          mkdir "local copy"
+          copy /Y *.js "local copy\" > nul
+          copy /Y kubix.cmd "local copy\" > nul
+          copy /Y LICENSE "local copy\" > nul
+          call "local copy\kubix.cmd" demo || exit /b 1
           call kubix.cmd --version || exit /b 1
           call kubix.cmd license | findstr /C:"KUBIX Personal" || exit /b 1
           call kubix.cmd check examples\counter.kbx || exit /b 1
@@ -35,8 +40,17 @@ jobs:
           fc /L actual.txt expected.txt || exit /b 1
           (echo demo&echo exit) | kubix.cmd | findstr /C:"25" || exit /b 1
       - name: Standalone editor in Chromium
-        if: runner.os == 'Linux' && hashFiles('tests/studio.py') != ''
+        if: runner.os == 'Linux'
         run: |
           python3 -m pip install playwright==1.55.0
           python3 -m playwright install chromium
           python3 tests/studio.py
+
+      - name: Browser test snapshots
+        if: always() && runner.os == 'Linux' && github.ref == 'refs/heads/studio-0.6'
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-checks
+          path: qa-output/*.png
+          retention-days: 2
+          if-no-files-found: ignore

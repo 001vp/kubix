@@ -1,32 +1,1512 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none';"><title>KUBIX STUDIO — 0.5.1</title><style>*{box-sizing:border-box}body{background:#151719;color:#eee;font:16px system-ui;margin:0;padding:24px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{color:#e7ff38;font-size:24px}main{display:grid;grid-template-columns:1fr 2fr 1fr;gap:16px}section{background:#222529;border:1px solid #444;border-radius:14px;padding:16px;min-width:0}button,select,input{background:#30343a;color:white;border:1px solid #777;border-radius:8px;padding:10px;font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e7ff38}button.primary{background:#e7ff38;color:#151719;font-weight:bold}article{border-left:4px solid #e7ff38;background:#30343a;border-radius:8px;padding:10px;margin:8px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}article input{width:110px}pre{white-space:pre-wrap;overflow-wrap:anywhere}#palette button{display:block;width:100%;margin:8px 0;text-align:left}#status{color:#e7ff38}@media(max-width:850px){main{grid-template-columns:1fr}body{padding:12px}}</style><header><h1>KUBIX STUDIO <small>0.5.1</small></h1><select id="lang" aria-label="Language"><option>RU</option><option>UA</option><option>EN</option></select></header><main><section><h2 id="pTitle"></h2><p id="hint"></p><div id="palette"></div></section><section><h2 id="wTitle"></h2><div id="workspace"></div><button class="primary" id="run"></button> <button id="demo"></button><div id="files"><button id="save"></button> <button id="load"></button> <button id="export"></button><input type="file" id="file" accept=".json,application/json" hidden></div><p id="status" role="status"></p></section><section><h2>KUBIX</h2><pre id="source"></pre><h2>IR</h2><pre id="ir"></pre><h2 id="oTitle"></h2><pre id="output"></pre></section></main><script>(function(g){'use strict';
-const fail=m=>{throw Error(m)}, name=x=>typeof x==='string'&&/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(x), num=Number.isSafeInteger, val=x=>num(x)||(typeof x==='string'&&x.length<=1024);
-function baseCompile(b){if(!Array.isArray(b)||b.length<2||b.length>256)fail('Block count');if(b[0]?.op!=='START'||b.at(-1)?.op!=='END')fail('START / END required');let vars=new Map();const stack=[],code=[];const merge=(a,b)=>new Map([...a].filter(([k,v])=>b.get(k)===v));for(let i=0;i<b.length;i++){const {op,key,value}=b[i]||{};if(op==='START'||op==='END'){if(i!==(op==='START'?0:b.length-1)||stack.length)fail('Block order');code.push([op]);continue;}if(op==='LOOP'){if(!num(value)||value<1||value>100)fail('LOOP count 1..100');if(stack.length>=16)fail('Nesting limit');stack.push({kind:'loop',before:new Map(vars)});code.push([op,null,value]);continue;}if(op==='ENDLOOP'){const f=stack.pop();if(f?.kind!=='loop')fail('Unexpected ENDLOOP');for(const [k,t] of f.before)if(vars.get(k)!==t)fail('LOOP changes variable type');vars=f.before;code.push([op]);continue;}if(op==='ELSE'||op==='ENDIF'){const f=stack.at(-1);if(!f||f.kind==='loop')fail('Unexpected '+op);if(op==='ELSE'){if(f.other)fail('Duplicate ELSE');f.other=vars;vars=new Map(f.before);}else{vars=merge(vars,f.other||f.before);stack.pop();}code.push([op]);continue;}if(!name(key))fail('Invalid variable');if(op==='SET'){if(!val(value))fail('Invalid value');vars.set(key,typeof value);code.push([op,key,value]);continue;}if(!vars.has(key))fail('Undefined variable: '+key);if(op==='IF'){if(!val(value)||vars.get(key)!==typeof value)fail('IF type mismatch');if(stack.length>=16)fail('Nesting limit');stack.push({before:new Map(vars)});code.push([op,key,value]);}else if(op==='ADD'){if(vars.get(key)!=='number'||!num(value))fail('ADD requires integers');code.push([op,key,value]);}else if(op==='PRINT')code.push([op,key]);else fail('Unknown command');}return {version:1,code};}
-function baseRun(ir){if(ir?.version!==1||!Array.isArray(ir.code)||ir.code.length>256||ir.code.some(x=>!Array.isArray(x)))fail('Invalid IR');const checked=baseCompile(ir.code.map(x=>({op:x[0],key:x[1],value:x[2]})));const vars=new Map(),out=[],stack=[],pairs=new Map(),open=[];let active=true,steps=0;for(let i=0;i<checked.code.length;i++){const op=checked.code[i][0];if(op==='LOOP')open.push(i);if(op==='ENDLOOP')pairs.set(open.pop(),i);}for(let pc=0;pc<checked.code.length;pc++){if(++steps>10000)fail('Execution step limit');const [op,k,v]=checked.code[pc];if(op==='LOOP'){if(!active){pc=pairs.get(pc);continue;}stack.push({loop:pc,left:v});}else if(op==='ENDLOOP'){const f=stack.at(-1);if(--f.left>0)pc=f.loop;else stack.pop();}else if(op==='IF'){const yes=active&&vars.get(k)===v;stack.push({parent:active,yes});active=yes;}else if(op==='ELSE'){const f=stack.at(-1);active=f.parent&&!f.yes;}else if(op==='ENDIF'){active=stack.pop().parent;}else if(active){if(op==='SET')vars.set(k,v);if(op==='ADD'){const n=vars.get(k)+v;if(!num(n))fail('Integer overflow');vars.set(k,n);}if(op==='PRINT')out.push(String(vars.get(k)));}}return out;}
-function compile(b){
- if(!Array.isArray(b)||b.length<2||b.length>256||b[0]?.op!=='START'||b.at(-1)?.op!=='END')fail('START / END required or block count');
- const defs=new Map(),main=[b[0]];let current=null,depth=0;
- for(const x of b.slice(1,-1)){const {op,key}=x||{};
- if(op==='FUNC'){if(current||depth||!name(key)||defs.has(key)||defs.size>=16)fail('Invalid FUNC declaration');current=[];defs.set(key,current);continue;}
- if(op==='ENDFUNC'){if(!current)fail('Unexpected ENDFUNC');current=null;continue;}
- if(op==='START'||op==='END')fail('Block order');
- if(current){if(op==='CALL')fail('CALL inside FUNC is not supported');current.push(x);continue;}
- if(op==='IF'||op==='LOOP')depth++;if(op==='ENDIF'||op==='ENDLOOP')depth--;main.push(x);
- }
- if(current)fail('Missing ENDFUNC');main.push(b.at(-1));
- // Validate structural balance of every definition independently, including unused ones.
- for(const body of defs.values()){const st=[];for(const x of body){if(x.op==='IF'||x.op==='LOOP')st.push(x.op);else if(x.op==='ELSE'){if(st.at(-1)!=='IF')fail('Invalid function ELSE');st[st.length-1]='ELSE';}else if(x.op==='ENDIF'){if(!['IF','ELSE'].includes(st.pop()))fail('Invalid function ENDIF');}else if(x.op==='ENDLOOP'){if(st.pop()!=='LOOP')fail('Invalid function ENDLOOP');}else if(!['SET','ADD','PRINT'].includes(x.op))fail('Unknown function command');if(['SET','ADD','PRINT','IF'].includes(x.op)&&!name(x.key))fail('Invalid variable');if(['SET','IF'].includes(x.op)&&!val(x.value))fail('Invalid value');if(x.op==='ADD'&&!num(x.value))fail('ADD requires integers');if(x.op==='LOOP'&&(!num(x.value)||x.value<1||x.value>100))fail('LOOP count 1..100');if(st.length>16)fail('Nesting limit');}if(st.length)fail('Unclosed function block');}
- const expanded=[];for(const x of main){if(x.op==='CALL'){if(!name(x.key)||!defs.has(x.key))fail('Unknown function');expanded.push(...defs.get(x.key));}else expanded.push(x);if(expanded.length>256)fail('Expanded block limit');}return baseCompile(expanded);
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none';">
+  <title>KUBIX Studio</title>
+  <style>:root{
+  color-scheme:dark;--bg:#101114;--panel:#16181c;--line:#2b2e33;--paper:#e8ebef;
+  --muted:#9aa1ac;--lime:#ddfc48;--mono:"Cascadia Code","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
 }
-function run(ir){return baseRun(ir);}
-function source(b){compile(b);return b.map(({op,key,value})=>op==='LOOP'?op+' '+value:['SET','ADD','IF'].includes(op)?op+' '+key+' '+JSON.stringify(value):['PRINT','FUNC','CALL'].includes(op)?op+' '+key:op).join('\n');}
-g.KUBIX={compile,run,source};if(typeof module!=='undefined')module.exports=g.KUBIX;
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,p,pre{margin:0}
+body{background:var(--bg);color:var(--paper);display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer;white-space:nowrap}
+button,select,input{border:1px solid transparent;background:transparent;min-width:0;border-radius:8px}
+button,select{font-size:13px;font-weight:550;padding:8px 12px;min-height:36px}
+button:hover,select:hover{background:#ffffff0e;color:white}
+button:disabled{opacity:.36;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,pre:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+button:active:not(:disabled){transform:translateY(1px)}
+select{appearance:auto;padding:5px 6px}
+option{background:#1c1f23;color:white}
+pre,code{font:13px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+*{scrollbar-width:thin;scrollbar-color:#40434b transparent}
+::selection{color:white;background:#4e6251}
+.mobile{display:none}
+header,.brand,.modes,.util,.tools,.projectName,.editing,.runTools,.sidehead,.tabs,.termHead,.prompt,.terminalFoot,.foot,.sourceHead,.rowTools,.fields,.blocksRow,.blockLabel,.var{display:flex;align-items:center}
+header{height:74px;flex-shrink:0;border-bottom:1px solid var(--line);background:#131518;padding:0 26px;gap:18px;justify-content:space-between}
+.brand{gap:12px}
+.cube{width:34px;height:36px;position:relative;flex:none}
+.cube i{position:absolute;inset:0;background:var(--lime);clip-path:polygon(50% 0,97% 23%,50% 46%,3% 23%)}
+.cube i:nth-child(2){background:#adcf2d;clip-path:polygon(0 29%,46% 52%,46% 100%,0 76%)}
+.cube i:last-child{background:#829f22;clip-path:polygon(54% 52%,100% 29%,100% 76%,54% 100%)}
+h1{font-size:21px;letter-spacing:-.5px;font-weight:820;white-space:nowrap}
+h1 span{font-weight:400;color:#a0a6af}
+.modes{background:#0c0e10;border:1px solid #272a2e;padding:4px;border-radius:11px;gap:3px}
+.modes button{min-height:30px;padding:5px 20px;color:var(--muted)}
+.modes button[aria-pressed=true]{background:#2b2e33;color:var(--lime);box-shadow:0 2px 6px #0004}
+.util,.runTools,.projectName{gap:8px}
+#lang{margin-left:4px;color:#c5c9d0;font-size:12px}
+.outline,.square{color:#dfe1e5;border-color:#383c42}
+.square{width:34px;height:34px;min-height:0;display:inline-grid;place-content:center;padding:0;line-height:1;font-size:19px;color:var(--muted)}
+.editing .square{border:0;font-size:21px}
+.lime{background:var(--lime);color:#13190c;font-weight:720;box-shadow:0 1px 0 #1b1f12;padding:8px 18px}
+.lime:hover{color:#13190c;background:#e9ff7b}
+#run,#step{display:flex;align-items:center;gap:8px;justify-content:center}
+.play,.stepIcon::before{display:inline-block;width:0;height:0;border-left:9px solid currentColor;border-top:6px solid transparent;border-bottom:6px solid transparent}
+.stepIcon{display:flex;align-items:center;gap:3px}
+.stepIcon::before{content:"";border-left-width:8px;border-top-width:5px;border-bottom-width:5px}
+.stepIcon::after{content:"";background:currentColor;height:11px;width:2px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:clamp(230px,20vw,298px) minmax(0,1fr) clamp(265px,24vw,405px)}
+aside{background:var(--panel);min-height:0;min-width:0;overflow:auto}
+#library{border-right:1px solid var(--line);padding:24px 18px}
+.sidehead{justify-content:space-between}
+h2{font-size:17px;font-weight:650;letter-spacing:-.35px}
+#hint,#easyInfo{margin:5px 0 17px;font-size:12px;color:var(--muted);line-height:1.45}
+#easyInfo{margin-top:24px}
+#palette h3{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.8px;margin:20px 0 8px}
+#palette button{width:100%;margin:5px 0 0;display:flex;align-items:center;padding:8px 9px;gap:10px;text-align:left;background:#1d2025;border:1px solid #2d3036;color:#d7dae1;min-height:42px;cursor:grab;white-space:normal}
+#palette button:first-of-type{margin-top:0}
+#palette button:hover{border-color:var(--tone);background:var(--fill)}
+.glyph{flex:none;width:25px;height:25px;border-radius:6px;display:inline-grid;place-items:center;font:600 16px/1 var(--mono);background:var(--tint);color:var(--tone)}
+.paleLabel{flex:1;min-width:0;font-size:13px;line-height:1.25}
+.paleCode{font:11px var(--mono);color:var(--tone)}
+[data-group=var]{--tone:#9dc4ff;--fill:#1a2940;--tint:#233a5a;--edge:#354f76}
+[data-group=print]{--tone:#c4a6ff;--fill:#272039;--tint:#3b2b55;--edge:#50396d}
+[data-group=logic]{--tone:#ffbf82;--fill:#332719;--tint:#49311d;--edge:#644726}
+[data-group=loop]{--tone:#71dec5;--fill:#172f2b;--tint:#1d403a;--edge:#2d5c50}
+[data-group=func]{--tone:#ffa1c4;--fill:#39212e;--tint:#4b273b;--edge:#713751}
+[data-group=bound]{--tone:var(--lime);--fill:#28301b;--tint:#38451b;--edge:#48572e}
+.design{display:flex;flex-direction:column;min-height:0;min-width:0}
+.tools{gap:8px;justify-content:space-between;flex-shrink:0;flex-wrap:wrap;padding:13px 18px;border-bottom:1px solid var(--line);background:#16181c}
+#examples{max-width:165px;font-size:13px;min-width:0;color:#dce0e5}
+.runTools{margin-left:auto}
+.editing{border-left:1px solid var(--line);padding-left:8px}
+.board{position:relative;flex:1;min-height:0;overflow:auto;background-color:#101215;background-image:radial-gradient(#292d33 .9px,transparent 1px);background-size:18px 18px}
+#workspace{display:flex;flex-direction:column;min-height:100%;padding:32px 4% 40px;align-items:center}
+#workspace::before,#workspace::after{content:"";flex:1 0 0}
+article{position:relative;max-width:510px;width:100%;padding:5px 0 5px calc(30px + min(var(--depth),4) * 12px);flex-shrink:0}
+article:not(:first-child)::before{content:"";position:absolute;left:calc(60px + min(var(--depth),4) * 12px);top:-5px;width:22px;height:11px;background:var(--edge);border-radius:0 0 6px 6px}
+article .num{position:absolute;left:0;width:21px;text-align:right;top:calc(50% - 9px);color:#747e88;font:12px/18px var(--mono)}
+.blocksRow{background:var(--fill);border:1px solid var(--edge);border-radius:11px;padding:10px 10px 10px 13px;gap:10px;min-height:62px;box-shadow:0 3px 6px #0002}
+article[data-group=bound] .blocksRow{min-height:48px;border-radius:16px}
+article.current .blocksRow{border-color:var(--lime);box-shadow:0 0 0 2px #d9fb431f}
+article.current .num{color:var(--lime)}
+article.bad .blocksRow{border-color:#ff9786}
+article.drop .blocksRow{box-shadow:0 -3px 0 var(--lime)}
+.blockLabel{gap:9px;flex-shrink:0}
+.blockLabel strong{font:650 14px/1.4 var(--mono);color:var(--tone)}
+.blockLabel small{color:#c1c7d0;font-size:12px;line-height:1.3}
+article[draggable=true] .blockLabel{cursor:grab}
+.grab{height:16px;width:9px;background:radial-gradient(#9aa1ab 1px, transparent 1.5px) 0 0 / 4px 5px;opacity:.6;flex:none;cursor:grab}
+.fields{gap:7px;min-width:0;flex:1}
+.fields input{background:#0b0d1190;border:1px solid #ffffff21;width:80px;min-width:0;color:#f5f7fa;font:14px var(--mono);padding:8px 9px;flex:0 1 auto;text-align:center}
+.fields input.value{max-width:160px;flex:1 1 55px}
+.fields input:focus{background:#13151a}
+.fields span{color:var(--tone);font:15px var(--mono)}
+.rowTools{margin-left:auto;flex-shrink:0}
+.rowTools button{padding:0;width:25px;min-height:29px;font-size:16px;color:#aab4c2}
+.rowTools button:hover{background:#ffffff15;color:white}
+.rowTools button:last-child:hover{color:#ff9a91}
+.foot{justify-content:space-between;min-height:38px;gap:8px;padding:7px 19px;background:#15171b;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+#status{overflow-wrap:anywhere}
+#status::before{content:"";display:inline-block;background:var(--lime);width:7px;height:7px;border-radius:100%;margin-right:7px;vertical-align:1px}
+#status.error{color:#ffac9c}
+#status.error::before{background:#ffac9c}
+#position,#stepCount{font:11px var(--mono);color:var(--muted);white-space:nowrap}
+#inspector{display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.outputArea{padding:23px 19px 13px;flex-shrink:0;max-height:48%;overflow:auto}
+#output{color:var(--lime);font:600 26px/1.35 var(--mono);margin:17px 0 12px;padding:16px;min-height:73px;max-height:145px;overflow:auto;background:#0e1012;border:1px solid var(--line);border-radius:10px}
+#output:empty::before{content:"—";color:var(--muted)}
+#output.long{font-size:14px}
+.var{font:13px var(--mono);border-top:1px solid #ffffff0b;padding:9px 3px;justify-content:space-between;gap:10px}
+.var span:first-child{color:#a3c9ff;min-width:0;overflow-wrap:anywhere}
+.var span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eaedf2}
+#inspect{border-top:1px solid var(--line);display:flex;flex-direction:column;min-height:155px;flex:1}
+.tabs{gap:15px;padding:0 18px;border-bottom:1px solid var(--line);flex-shrink:0}
+.tabs button{color:var(--muted);min-height:49px;padding:0 2px;border-radius:0}
+.tabs button[aria-pressed=true]{color:#edf1f1;border-bottom:2px solid var(--lime)}
+#export{margin-left:auto;font:12px var(--mono);color:#bbc1ca}
+#source,#ir{padding:18px;overflow:auto;line-height:1.85;color:#c8d0da;min-height:125px}
+#source div{display:flex;gap:14px}
+#source div.active{background:#d9fc4714}
+#source em{width:19px;flex:none;text-align:right;color:#747d87;font-style:normal;user-select:none}
+#source b{color:var(--tone);font-weight:540}
+#source span{min-width:0}
+#textPanel{height:100%;display:flex;flex-direction:column;background:#111317}
+.sourceHead{padding:12px 22px;justify-content:space-between;border-bottom:1px solid var(--line);font:12px var(--mono);color:#b6bdc6}
+.editor{display:flex;height:100%;min-height:0;padding:14px 0}
+#editor,#lineNos{white-space:pre;font:15px/26px var(--mono);tab-size:2;padding:0 15px}
+#lineNos{color:#747e88;text-align:right;overflow:hidden;border-right:1px solid var(--line);min-width:50px}
+#editor{background:transparent;border:0;outline:none;resize:none;flex:1;min-width:0;caret-color:var(--lime)}
+#terminal{flex:none;display:flex;flex-direction:column;background:#101215;border-top:1px solid #363a40;min-height:0}
+.termHead,.prompt,.terminalFoot{gap:12px;padding:0 22px}
+.termHead{height:42px;background:#181a1e;flex-shrink:0}
+.termHead button,.terminalFoot button,#enter{padding:3px 6px;color:var(--muted);font:12px var(--mono);min-height:27px}
+#toggleTerm{font-weight:650;color:#e2e6ea;padding-left:0}
+#chev{margin-left:6px;color:#9aa2ad}
+.promptSign{color:var(--lime);margin-right:7px}
+#termHint{color:#959da9;font-size:12px}
+.space{flex:1}
+#expand,#enter{font-size:18px}
+.prompt{height:48px;background:#101215;flex-shrink:0}
+.prompt input,.prompt label{font:14px var(--mono)}
+.prompt label{color:var(--lime);white-space:nowrap}
+#command{flex:1;outline:none;caret-color:var(--lime);padding:6px 0}
+#command::placeholder{color:#858e9b}
+.prompt:focus-within{box-shadow:inset 3px 0 0 var(--lime)}
+#termHistory{overflow:auto;height:clamp(75px,22vh,280px);padding:12px 22px;word-break:break-word}
+#termHistory .cmd{color:var(--lime);margin-top:5px}
+#termHistory .error{color:#ffac9c}
+.terminalFoot{background:#181a1e;height:27px;gap:8px;justify-content:space-between;font:11px var(--mono);color:var(--muted);flex-shrink:0}
+.terminalFoot button{font:11px var(--mono)}
+body.cmdOnly main,body.cmdOnly header,body.cmdOnly #termHint,body.cmdOnly #chev{display:none}
+body.cmdOnly #terminal{flex:1}
+body.cmdOnly #termHistory{height:auto;flex:1;padding:24px}
+body.cmdOnly #termHistory pre{font-size:15px}
+body.cmdOnly .termHead{height:55px}
+body.cmdOnly #toggleTerm{font-size:16px}
+#terms{color:var(--paper);background:var(--panel);border:1px solid #41464f;border-radius:16px;max-width:min(670px,92vw);padding:28px;max-height:85dvh}
+#terms::backdrop{background:#000a}
+#closeTerms{position:sticky;top:0;float:right;background:#22252a}
+#termsBody{font:14px/1.55 inherit;font-family:inherit;white-space:pre-wrap}
+@media(min-width:1500px){#workspace article{max-width:555px}.blocksRow{min-height:68px}.blockLabel strong{font-size:15px}.rowTools button{width:31px}}
+@media(max-width:1230px){
+  main{grid-template-columns:222px minmax(0,1fr) 260px}
+  .tools{padding:12px;gap:4px}.editing{border:0;padding-left:0}
+  .blockLabel small{display:none}article[data-group=bound] small,body[data-mode=EASY] .blockLabel small{display:block}
+  .blocksRow{gap:8px;padding:9px}.rowTools button{width:23px}
+  #examples{max-width:135px}
+}
+@media(max-width:1060px){
+  main{grid-template-columns:184px minmax(0,1fr) 223px}
+  #library,.outputArea{padding:18px 12px}.paleCode{display:none}
+  .tools{padding:9px 10px}.tools button{padding-left:8px;padding-right:8px}
+  .tools .square{width:28px}.projectName,.runTools{gap:5px}
+  #examples{max-width:122px}
+  #workspace{padding:22px 2%}article{padding-left:calc(22px + min(var(--depth),2) * 6px)}
+  article .num{width:17px}.grab{display:none}
+  .fields input{width:56px;padding:7px 5px}.rowTools button{width:22px}
+  .blockLabel strong{font-size:13px}.blockLabel{gap:5px}.blockLabel small{font-size:11px}
+  header{padding:0 16px;height:62px}.modes button{padding:4px 13px}
+  .util{gap:4px}.util button{padding:6px 8px}.tabs{padding:0 12px;gap:12px}
+}
+@media(max-width:900px){
+  main{grid-template-columns:minmax(0,1fr) 255px}
+  .mobile{display:inline-block}
+  #library{display:none;position:fixed;z-index:5;top:0;bottom:0;left:0;width:min(340px,86vw);box-shadow:30px 0 80px 100vw #0008;padding:20px}
+  #library.shown{display:block}
+  #palette .paleCode{display:block}
+  .util button{font-size:12px}.modes button{padding:3px 10px}h1{font-size:18px}h1 span{display:none}
+  header{gap:6px}.cube{height:30px;width:28px}
+  #openBlocks{border:1px solid #393e45}
+  body[data-mode=CORE] #openBlocks{display:none}
+}
+@media(max-width:700px){
+  body{height:auto;min-height:100dvh;overflow:auto}
+  header{flex-wrap:wrap;height:auto;padding:11px 12px;gap:9px}
+  .brand{gap:7px}.cube{height:27px;width:25px}
+  .modes{order:3;width:100%;padding:2px}.modes button{flex:1}
+  .util{gap:3px}#lang{margin-left:0;font-size:11px;padding:4px}
+  .util button{padding:6px 5px}
+  main{display:block}
+  .tools{position:sticky;top:0;z-index:2;padding:9px 11px;gap:8px}
+  #examples{max-width:190px}
+  .editing{margin-left:auto}
+  .runTools{width:100%;gap:7px}
+  #openBlocks{margin-right:auto}
+  #run{min-width:105px}#step{min-width:72px}
+  #workspace{padding:20px 9px 24px;min-height:340px}
+  .blocksRow{min-height:52px;padding:7px 6px;gap:6px}
+  article[data-group=bound] .blocksRow{min-height:40px}
+  .fields{gap:3px}.fields input{width:48px;font-size:13px}
+  article{padding-left:calc(17px + min(var(--depth),2) * 4px)}
+  article .num{font-size:10px;width:13px}
+  .blockLabel strong{font-size:12px}
+  body[data-mode=EASY] .blockLabel strong{display:none}
+  body[data-mode=EASY] .blockLabel small{font-size:12px;max-width:91px}
+  .rowTools button{width:25px;min-height:34px}
+  .outputArea{max-height:none;padding:16px}
+  #output{margin:10px 0;min-height:55px;font-size:20px;padding:11px}
+  #inspect{min-height:0}#source,#ir{height:170px}
+  #inspector{border:0}
+  #textPanel{height:375px}
+  .termHead,.prompt,.terminalFoot{padding:0 12px;gap:6px}
+  #termHint{display:none}
+  #termHistory{height:210px;padding:12px}
+  #termHistory pre{font-size:12px}
+  .terminalFoot button,.terminalFoot{font-size:10px}
+  body.cmdOnly{height:100dvh;min-height:0}
+  body.cmdOnly #termHistory{padding:15px}
+  body.cmdOnly #termHistory pre{font-size:13px}
+  #editor,#lineNos{font-size:14px;padding:0 9px}
+  .fields input:focus,#command:focus{font-size:16px}
+}
+@media(max-width:420px){.util button{font-size:11px}.brand{gap:5px}h1{font-size:16px}.util{margin-left:auto}
+ .fields input{width:42px}.rowTools button{width:22px}.blockLabel strong{font-size:11px}
+ .cube{width:21px;height:23px}.util{gap:2px}.util button{padding:5px 3px}
+}
+</style>
+</head>
+<body data-mode="PRO">
+  <header>
+    <div class="brand"><div class="cube" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h1>KUBIX<span> Studio</span></h1>
+    </div>
+    <div class="modes" id="modes" role="group" aria-label="Studio">
+      <button data-mode="EASY">Easy</button><button data-mode="PRO" aria-pressed="true">Pro</button><button data-mode="CORE">Core</button>
+    </div>
+    <div class="util">
+      <button id="load" data-t="load"></button><input type="file" id="file" accept=".json,.kbx,.logos,application/json,text/plain" hidden>
+      <button id="save" class="outline" data-t="save"></button>
+      <select id="lang" aria-label="Language"><option>RU</option><option>UA</option><option>EN</option></select>
+    </div>
+  </header>
+  <main>
+    <aside id="library">
+      <div class="sidehead"><h2 data-t="blocks"></h2><button id="hideBlocks" class="mobile" data-tip="close">×</button></div>
+      <p id="hint" data-t="hint"></p>
+      <div id="palette"></div>
+      <div id="easyInfo" data-t="easyInfo" hidden></div>
+    </aside>
+    <section class="design">
+      <div class="tools">
+        <div class="projectName">
+          <button id="new" data-tip="new" class="square">＋</button>
+          <select id="examples" data-tip="examples"></select>
+        </div>
+        <div class="editing">
+          <button id="undo" class="square" data-tip="undo">↶</button>
+          <button id="redo" class="square" data-tip="redo">↷</button>
+        </div>
+        <div class="runTools">
+          <button class="mobile" id="openBlocks" data-t="blocks"></button>
+          <button id="reset" class="square" data-tip="reset">↺</button>
+          <button id="step" class="outline"><span class="stepIcon" aria-hidden="true"></span><span data-t="step"></span></button>
+          <button id="run" class="lime"><span class="play" aria-hidden="true"></span><span data-t="run"></span></button>
+        </div>
+      </div>
+      <div class="board" id="board">
+        <div id="workspace"></div>
+        <div id="textPanel" hidden>
+          <div class="sourceHead"><span>program.kbx</span><span>UTF-8</span></div>
+          <div class="editor"><pre id="lineNos" aria-hidden="true"></pre>
+            <textarea id="editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="KUBIX source"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="foot">
+        <span id="status" role="status"></span>
+        <small id="position"></small>
+      </div>
+    </section>
+    <aside id="inspector">
+      <section class="outputArea">
+        <div class="sidehead"><h2 data-t="output"></h2><span id="stepCount"></span></div>
+        <pre id="output" tabindex="0" aria-live="polite"></pre>
+        <div id="registers"></div>
+      </section>
+      <section id="inspect">
+        <div class="tabs">
+          <button data-tab="source" data-t="source" aria-pressed="true"></button>
+          <button data-tab="ir">IR</button>
+          <button id="export" data-tip="export">↓ .kbx</button>
+        </div>
+        <pre id="source" tabindex="0"></pre><pre id="ir" tabindex="0" hidden></pre>
+      </section>
+    </aside>
+  </main>
+  <section id="terminal">
+    <div class="termHead">
+      <button id="toggleTerm" aria-expanded="false"><b class="promptSign">&gt;_</b> KUBIX CMD <span id="chev">⌃</span></button>
+      <span id="termHint" data-t="termHint"></span>
+      <span class="space"></span>
+      <button data-command="help">help</button><button data-command="clear" data-t="clear"></button>
+      <button id="expand" data-tip="expand">⤢</button>
+    </div>
+    <div id="termHistory" role="log" aria-live="polite" tabindex="0" hidden></div>
+    <div class="prompt"><label for="command">kubix &gt;</label>
+      <input id="command" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="8192">
+      <button id="enter" data-tip="command">↵</button>
+    </div>
+    <div class="terminalFoot"><span id="build"></span><button id="license" data-t="license"></button></div>
+  </section>
+  <dialog id="terms"><button id="closeTerms" class="square" data-tip="close">×</button><pre id="termsBody"></pre></dialog>
+  <script>
+const KUBIX_LICENSE = "KUBIX Personal & Learning License 1.0\nCopyright (c) 2026 001VP\n\nScope\nThis license covers the KUBIX code, Studio, CMD, virtual machine, examples\nand documentation distributed with this notice by the rights holder (001VP).\nAny separately identified third-party material keeps its own terms.\n\nPermission\nYou may download, keep backup copies of, run, study and privately modify\nKUBIX free of charge for personal noncommercial projects, noncommercial\nteaching and learning, and local evaluation. Retain this license and the\ncopyright notice in your copies. You may share links to the official public\nrepository. Rights provided by applicable law and the terms of the hosting\nplatform, including GitHub's public viewing and forking features, are preserved.\n\nReserved uses\nCommercial use of KUBIX itself, redistribution of copies or modified builds\noutside those platform permissions, sublicensing, and offering KUBIX as a\nhosted service require separate written permission from the rights holder.\nThis license does not authorize use of the KUBIX name or marks to imply\nendorsement. All rights not expressly granted are reserved.\n\nYour work\nNo rights in your original programs, data or output are claimed under this\nlicense. You may share your own programs and output. Including KUBIX code\nor its runtime in a product remains subject to the terms above.\n\nWarranty\nKUBIX is provided as is. To the extent permitted by applicable law, the\nrights holder disclaims warranties and liability for damages resulting from\nuse of KUBIX. Nothing in this license limits rights that cannot be waived.\n\nProject and licensing inquiries\nhttps://github.com/001vp/kubix";
+// KUBIX VM v1. Accept only checked instructions. The VM has no I/O capabilities.
+(function (root) {
+  'use strict';
+
+  const limits = Object.freeze({
+    blocks: 256, depth: 16, functions: 16, repeats: 100,
+    steps: 10000, text: 1024, output: 1048576, input: 350000
+  });
+  const arity = new Map([
+    ['START', 1], ['END', 1], ['SET', 3], ['ADD', 3], ['PRINT', 2],
+    ['IF', 3], ['ELSE', 1], ['ENDIF', 1], ['LOOP', 3], ['ENDLOOP', 1]
+  ]);
+  const isName = x => typeof x === 'string' && /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(x);
+  const isValue = x => Number.isSafeInteger(x) ||
+    (typeof x === 'string' && x.length <= limits.text);
+  function fail(message, pc) {
+    const error = new Error(message);
+    if (Number.isInteger(pc)) error.pc = pc;
+    throw error;
+  }
+
+  // Match control blocks and check all paths once, including untaken branches.
+  // Never use jump addresses supplied in an imported file.
+  function prepare(ir) {
+    if (ir?.version !== 1 || !Array.isArray(ir.code) ||
+        ir.code.length < 2 || ir.code.length > limits.blocks) fail('Invalid IR');
+    const code = [], jumps = [], stack = [];
+    let vars = new Map();
+    for (let pc = 0; pc < ir.code.length; pc++) {
+      const row = ir.code[pc];
+      const reject = msg => fail(msg, pc);
+      if (!Array.isArray(row) || !arity.has(row[0]) || row.length !== arity.get(row[0])) {
+        reject('Invalid instruction');
+      }
+      const [op, key, value] = row;
+      if ((op === 'START') !== (pc === 0) || (op === 'END') !== (pc === ir.code.length - 1)) {
+        reject('START / END required at boundaries');
+      }
+      if (op === 'END' && stack.length) reject('Unclosed ' + stack.at(-1).kind);
+      if ((op === 'LOOP' || op === 'IF') && stack.length >= limits.depth) reject('Nesting limit');
+      if (['SET', 'ADD', 'IF', 'PRINT'].includes(op) && !isName(key)) reject('Invalid variable');
+      if (['ADD', 'IF', 'PRINT'].includes(op) && !vars.has(key)) reject('Undefined variable: ' + key);
+      switch (op) {
+        case 'SET':
+          if (!isValue(value)) reject('Expected an integer or quoted text');
+          vars.set(key, typeof value);
+          break;
+        case 'ADD':
+          if (vars.get(key) !== 'number' || !Number.isSafeInteger(value)) reject('ADD requires integers');
+          break;
+        case 'IF':
+          if (!isValue(value) || vars.get(key) !== typeof value) reject('IF type mismatch');
+          stack.push({kind: op, pc, before: new Map(vars)});
+          break;
+        case 'ELSE': {
+          const frame = stack.at(-1);
+          if (frame?.kind !== 'IF' || frame.other) reject('Unexpected ELSE');
+          frame.other = vars;
+          frame.elsePC = pc;
+          jumps[frame.pc] = pc + 1;
+          vars = new Map(frame.before);
+          break;
+        }
+        case 'ENDIF': {
+          const frame = stack.pop();
+          if (frame?.kind !== 'IF') reject('Unexpected ENDIF');
+          jumps[frame.elsePC ?? frame.pc] = pc + 1;
+          const other = frame.other ?? frame.before;
+          vars = new Map([...vars].filter(([k, type]) => other.get(k) === type));
+          break;
+        }
+        case 'LOOP':
+          if (key !== null || !Number.isSafeInteger(value) || value < 1 || value > limits.repeats) {
+            reject('LOOP count 1..100');
+          }
+          stack.push({kind: op, pc, before: new Map(vars)});
+          break;
+        case 'ENDLOOP': {
+          const frame = stack.pop();
+          if (frame?.kind !== 'LOOP') reject('Unexpected ENDLOOP');
+          for (const [k, type] of frame.before) {
+            if (vars.get(k) !== type) reject('LOOP changes variable type');
+          }
+          jumps[pc] = frame.pc + 1;
+          vars = frame.before;
+          break;
+        }
+      }
+      code.push(row.slice());
+    }
+    return {code, jumps};
+  }
+
+  function create(ir) {
+    const {code, jumps} = prepare(ir);
+    let pc, steps, bytes, fault, vars, loops, out;
+    function reset() {
+      pc = steps = bytes = 0;
+      fault = null;
+      vars = new Map();
+      loops = [];
+      out = [];
+    }
+    reset();
+    function step() {
+      if (fault) throw fault;
+      if (pc === code.length) return null;
+      const at = pc;
+      const [op, key, value] = code[pc];
+      let next = pc + 1;
+      const event = {pc, op};
+      try {
+        if (steps >= limits.steps) fail('Execution step limit', pc);
+        switch (op) {
+          case 'SET':
+            vars.set(key, value);
+            event.write = [key, value];
+            break;
+          case 'ADD': {
+            const n = vars.get(key) + value;
+            if (!Number.isSafeInteger(n)) fail('Integer overflow', pc);
+            vars.set(key, n);
+            event.write = [key, n];
+            break;
+          }
+          case 'PRINT': {
+            const text = String(vars.get(key));
+            bytes += new TextEncoder().encode(text).length + 1;
+            if (bytes > limits.output) fail('Output limit', pc);
+            out.push(text);
+            event.print = text;
+            break;
+          }
+          case 'IF':
+            if (vars.get(key) !== value) next = jumps[pc];
+            break;
+          case 'ELSE':
+            next = jumps[pc];
+            break;
+          case 'LOOP':
+            loops.push(value);
+            break;
+          case 'ENDLOOP':
+            if (--loops[loops.length - 1] > 0) next = jumps[pc];
+            else loops.pop();
+            break;
+        }
+      } catch (err) {
+        fault = err;
+        throw err;
+      }
+      pc = next;
+      steps++;
+      return {...event, pc: at, next, steps, done: pc === code.length};
+    }
+    function snapshot() {
+      return {pc, steps, done: pc === code.length, variables: Object.fromEntries(vars),
+        output: out.slice(), error: fault?.message ?? null};
+    }
+    function run(onStep) {
+      let event;
+      while ((event = step()) !== null) if (onStep) onStep(event);
+      return out.slice();
+    }
+    return Object.freeze({step, run, reset, snapshot});
+  }
+
+  const api = Object.freeze({limits, isName, isValue, create,
+    verify: ir => ({version: 1, code: prepare(ir).code}), run: ir => create(ir).run()});
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.KUBIXVM = api;
 })(globalThis);
-</script><script>(function(g){'use strict';
-const ops=new Set(['START','END','SET','ADD','PRINT','IF','ELSE','ENDIF','LOOP','ENDLOOP','FUNC','ENDFUNC','CALL']);
-function decode(text){if(typeof text!=='string'||text.length>350000)throw Error('Project size limit');const p=JSON.parse(text);if(!p||!['KUBIX-STUDIO','MRX-KUBIX-STUDIO','MRX-LOGOS-STUDIO'].includes(p.format)||p.version!==1||!Array.isArray(p.blocks)||p.blocks.length>256)throw Error('Invalid project');const blocks=p.blocks.map(b=>{if(!b||!ops.has(b.op))throw Error('Invalid block');return {op:b.op,...(['SET','ADD','PRINT','IF','FUNC','CALL'].includes(b.op)?{key:b.key}:{}),...(['SET','ADD','IF','LOOP'].includes(b.op)?{value:b.value}:{})}});g.KUBIX.compile(blocks);return blocks;}
-function encode(blocks){const text=JSON.stringify({format:'KUBIX-STUDIO',version:1,blocks},null,2);decode(text);return text;}
-g.KUBIXProject={decode,encode};if(typeof module!=='undefined')module.exports=g.KUBIXProject;
+
+// KUBIX text + blocks -> checked IR v1. Works in Node.js and standalone Studio.
+(function (root) {
+  'use strict';
+  const VM = typeof module !== 'undefined' ? require('./vm') : root.KUBIXVM;
+  const {limits} = VM;
+  const commands = Object.freeze(['START', 'END', 'SET', 'ADD', 'PRINT', 'IF', 'ELSE',
+    'ENDIF', 'LOOP', 'ENDLOOP', 'FUNC', 'ENDFUNC', 'CALL']);
+  const named = ['SET', 'ADD', 'PRINT', 'IF', 'FUNC', 'CALL'];
+  const valued = ['SET', 'ADD', 'IF', 'LOOP'];
+
+  function fail(message, line) {
+    const err = new Error(line ? 'Line ' + line + ': ' + message : message);
+    err.line = line;
+    err.reason = message;
+    throw err;
+  }
+
+  function validateBlock(b, line) {
+    if (!b || !commands.includes(b.op)) fail('Unknown command', line);
+    const x = {op: b.op};
+    if (named.includes(b.op)) {
+      if (!VM.isName(b.key)) fail('Invalid name', line);
+      x.key = b.key;
+    }
+    if (valued.includes(b.op)) {
+      if (!VM.isValue(b.value)) fail('Expected an integer or quoted text', line);
+      if (b.op === 'LOOP' && (!Number.isSafeInteger(b.value) ||
+          b.value < 1 || b.value > limits.repeats)) fail('LOOP count 1..100', line);
+      if (b.op === 'ADD' && !Number.isSafeInteger(b.value)) fail('ADD requires integers', line);
+      x.value = b.value;
+    }
+    return x;
+  }
+
+  function parseLine(raw, line = 1) {
+    if (typeof raw !== 'string' || raw.length > limits.input) fail('Source size limit', line);
+    const text = raw.trim();
+    if (!text || text.startsWith('#')) return null;
+    const match = /^([A-Za-z]+)(?:[ \t]+(.*))?$/.exec(text);
+    if (!match) fail('Invalid instruction', line);
+    const b = {op: match[1].toUpperCase()};
+    let rest = match[2] || '';
+    if (!commands.includes(b.op)) fail('Unknown command', line);
+    if (named.includes(b.op)) {
+      const field = /^(\S+)(?:[ \t]+(.*))?$/.exec(rest);
+      if (!field) fail('Missing name', line);
+      b.key = field[1];
+      rest = field[2] || '';
+    }
+    if (valued.includes(b.op)) {
+      if (/^-?(?:0|[1-9][0-9]*)$/.test(rest)) b.value = Number(rest);
+      else if (rest.startsWith('"')) {
+        try { b.value = JSON.parse(rest); }
+        catch { fail('Invalid quoted text', line); }
+      } else fail('Expected an integer or quoted text', line);
+    } else if (rest) fail('Unexpected argument', line);
+    return validateBlock(b, line);
+  }
+  function read(text) {
+    if (typeof text !== 'string' || text.length > limits.input) fail('Source size limit');
+    const blocks = [], lines = [];
+    const rows = text.replace(/^\uFEFF/, '').split(/\r\n?|\n/);
+    for (let i = 0; i < rows.length; i++) {
+      const b = parseLine(rows[i], i + 1);
+      if (!b) continue;
+      if (blocks.length >= limits.blocks) fail('Block count', i + 1);
+      blocks.push(b);
+      lines.push(i + 1);
+    }
+    return {blocks, lines};
+  }
+
+  function formatBlock(b) {
+    const fields = [b.op];
+    if (named.includes(b.op)) fields.push(b.key);
+    if (valued.includes(b.op)) fields.push(JSON.stringify(b.value));
+    return fields.join(' ');
+  }
+
+  function compileDebug(input, lineNumbers) {
+    if (!Array.isArray(input) || input.length < 2 || input.length > limits.blocks) {
+      fail('Expected 2..256 blocks');
+    }
+    const rows = Array.from(input, (b, i) => {
+      const line = lineNumbers?.[i] ?? i + 1;
+      return {...validateBlock(b, line), line, block: i};
+    });
+    if (rows[0].op !== 'START') fail('Expected START', rows[0].line);
+    if (rows.at(-1).op !== 'END') fail('Expected END', rows.at(-1).line);
+    const defs = new Map(), main = [], open = [];
+    let fn = null;
+    for (const row of rows) {
+      const {op, key, line, block} = row;
+      if ((op === 'START' && block !== 0) || (op === 'END' && block !== rows.length - 1)) {
+        fail('Block order', line);
+      }
+      if (op === 'FUNC') {
+        if (fn || open.length || defs.has(key) || defs.size >= limits.functions) {
+          fail('Invalid FUNC declaration', line);
+        }
+        fn = {line, body: []};
+        defs.set(key, fn);
+        continue;
+      }
+      if (op === 'ENDFUNC') {
+        if (!fn || open.length) fail('Unexpected ENDFUNC', line);
+        fn = null;
+        continue;
+      }
+      if (op === 'CALL' && fn) fail('CALL inside FUNC is not supported', line);
+      if (op === 'LOOP' || op === 'IF') {
+        if (open.length >= limits.depth) fail('Nesting limit', line);
+        open.push({op, line});
+      }
+      if (op === 'ELSE') {
+        const f = open.at(-1);
+        if (f?.op !== 'IF' || f.other) fail('Unexpected ELSE', line);
+        f.other = true;
+      }
+      if (op === 'ENDIF' || op === 'ENDLOOP') {
+        if (open.pop()?.op !== op.slice(3)) fail('Unexpected ' + op, line);
+      }
+      (fn ? fn.body : main).push(row);
+    }
+    if (fn) fail('Missing ENDFUNC', fn.line);
+    if (open.length) fail('Unclosed ' + open.at(-1).op, open.at(-1).line);
+
+    const code = [], locations = [];
+    function emit(row, call) {
+      const {op, key, value, line, block} = row;
+      if (code.length >= limits.blocks) fail('Expanded block limit', call?.line ?? line);
+      if (valued.includes(op)) code.push([op, key ?? null, value]);
+      else if (named.includes(op)) code.push([op, key]);
+      else code.push([op]);
+      locations.push({block, line, ...(call ? {call: call.line} : {})});
+    }
+    for (const row of main) {
+      if (row.op !== 'CALL') emit(row);
+      else {
+        const fn = defs.get(row.key);
+        if (!fn) fail('Unknown function: ' + row.key, row.line);
+        for (const instr of fn.body) emit(instr, row);
+      }
+    }
+    try {
+      return {ir: VM.verify({version: 1, code}), locations};
+    } catch (err) {
+      const loc = locations[err.pc];
+      fail(err.message + (loc?.call ? ' (CALL ' + loc.call + ')' : ''), loc?.line);
+    }
+  }
+
+  function compileText(text) {
+    const {blocks, lines} = read(text);
+    return {blocks, ...compileDebug(blocks, lines)};
+  }
+  function source(blocks) {
+    compileDebug(blocks);
+    return blocks.map(formatBlock).join('\n');
+  }
+  const api = Object.freeze({
+    version: '0.6.0', commands, limits, validateBlock, parseLine, formatBlock, source, compileDebug,
+    compileText, parse: text => compileText(text).blocks, compile: b => compileDebug(b).ir,
+    run: VM.run, createVM: VM.create, verify: VM.verify
+  });
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.KUBIX = api;
 })(globalThis);
-</script><script>
-const $=id=>document.getElementById(id), dict={RU:['Блоки','Перетащи блок или нажми на него','Программа','Запустить','Пример','Результат','Начало','Конец','Задать','Прибавить','Показать','Если равно','Иначе','Конец условия','Повторить','Конец цикла','Функция','Конец функции','Вызвать функцию'],UA:['Блоки','Перетягни блок або натисни на нього','Програма','Запустити','Приклад','Результат','Початок','Кінець','Задати','Додати','Показати','Якщо дорівнює','Інакше','Кінець умови','Повторити','Кінець циклу','Функція','Кінець функції','Викликати функцію'],EN:['Blocks','Drag a block or click it','Program','Run','Example','Output','Start','End','Set','Add','Print','If equal','Else','End if','Repeat','End loop','Function','End function','Call function']},ops=['START','END','SET','ADD','PRINT','IF','ELSE','ENDIF','LOOP','ENDLOOP','FUNC','ENDFUNC','CALL'];let blocks=[];const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};function button(text,fn){const n=el('button',text);n.onclick=fn;return n}function add(op,at=blocks.length-1){if(blocks.length>=256)return;const b={op,key:'x',value:op==='SET'?10:1};blocks.splice(Math.max(1,Math.min(at,blocks.length-1)),0,b);render()}function demo(){blocks=[{op:'START'},{op:'SET',key:'x',value:10},{op:'ADD',key:'x',value:5},{op:'PRINT',key:'x'},{op:'END'}];render()}function refresh(execute=false){for(const id of ['source','ir','output','status'])$(id).textContent='';try{const ir=KUBIX.compile(blocks);$('source').textContent=KUBIX.source(blocks);$('ir').textContent=JSON.stringify(ir,null,2);if(execute){$('output').textContent=KUBIX.run(ir).join('\n');$('status').textContent='OK';}}catch(e){$('status').textContent=e.message;}}function move(i,j){if(i<=0||i>=blocks.length-1||j<=0||j>=blocks.length-1)return;const [b]=blocks.splice(i,1);blocks.splice(j,0,b);render()}function render(){const d=dict[$('lang').value]; const f={RU:['Сохранить проект','Загрузить проект','Экспорт KUBIX'],UA:['Зберегти проєкт','Завантажити проєкт','Експорт KUBIX'],EN:['Save project','Load project','Export KUBIX']}[$('lang').value]; ['save','load','export'].forEach((id,i)=>$(id).textContent=f[i]);document.documentElement.lang=$('lang').value==='UA'?'uk':$('lang').value.toLowerCase();['pTitle','hint','wTitle','run','demo','oTitle'].forEach((id,i)=>$(id).textContent=d[i]);$('palette').replaceChildren();for(const op of ops.slice(2)){const n=button(op+' · '+d[6+ops.indexOf(op)],()=>add(op));n.draggable=true;n.ondragstart=e=>e.dataTransfer.setData('text/plain','new:'+op);$('palette').append(n)}$('workspace').replaceChildren();blocks.forEach((b,i)=>{const a=el('article');a.append(el('strong',b.op+' · '+d[6+ops.indexOf(b.op)]));if(i>0&&i<blocks.length-1){a.draggable=true;a.ondragstart=e=>e.dataTransfer.setData('text/plain','move:'+i);if(!['ELSE','ENDIF','ENDLOOP','ENDFUNC'].includes(b.op)){const input=el('input');input.value=b.key;input.setAttribute('aria-label',['FUNC','CALL'].includes(b.op)?'Function name':'Variable');input.oninput=()=>{b.key=input.value;refresh()};if(b.op!=='LOOP')a.append(input);if(!['PRINT','FUNC','CALL'].includes(b.op)){const v=el('input');v.value=JSON.stringify(b.value);v.setAttribute('aria-label',b.op==='LOOP'?'Repeat count 1–100':'Value (JSON integer or quoted text)');v.oninput=()=>{try{b.value=JSON.parse(v.value)}catch{b.value=null}refresh()};a.append(v)}}a.append(button('↑',()=>move(i,i-1)),button('↓',()=>move(i,i+1)),button('×',()=>{blocks.splice(i,1);render()}));}a.ondragover=e=>e.preventDefault();a.ondrop=e=>{e.preventDefault();e.stopPropagation();const [kind,val]=e.dataTransfer.getData('text/plain').split(':');if(kind==='move')move(Number(val),i);if(kind==='new'&&ops.slice(2).includes(val))add(val,i)};$('workspace').append(a)});refresh()};function download(name,text){const url=URL.createObjectURL(new Blob([text],{type:'text/plain'}));const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}function action(fn){try{fn()}catch(e){$('status').textContent=e.message}}$('save').onclick=()=>action(()=>download('project.kbx.json',KUBIXProject.encode(blocks)));$('export').onclick=()=>action(()=>download('program.kbx',KUBIX.source(blocks)));$('load').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const f=$('file').files[0];if(!f)return;if(f.size>1400000)throw Error('Project size limit');const next=KUBIXProject.decode(await f.text());blocks=next;render()}catch(e){$('status').textContent=e.message}finally{$('file').value=''}};$('lang').onchange=render;$('run').onclick=()=>refresh(true);$('demo').onclick=demo;demo();
-</script></html>
+
+(function (root) {
+  'use strict';
+  const K = typeof module !== 'undefined' ? require('./core') : root.KUBIX;
+  const formats = ['KUBIX-STUDIO', 'MRX-KUBIX-STUDIO', 'MRX-LOGOS-STUDIO'];
+  function clean(blocks) {
+    if (!Array.isArray(blocks) || blocks.length > K.limits.blocks) throw Error('Invalid project');
+    const result = blocks.map((b, i) => K.validateBlock(b, i + 1));
+    K.compile(result);
+    return result;
+  }
+  function decode(text) {
+    if (typeof text !== 'string' || text.length > K.limits.input) throw Error('Project size limit');
+    let data;
+    try { data = JSON.parse(text.replace(/^\uFEFF/, '')); }
+    catch { throw Error('Invalid project'); }
+    if (!formats.includes(data?.format) || data.version !== 1) throw Error('Invalid project');
+    return clean(data.blocks);
+  }
+  function encode(blocks) {
+    const text = JSON.stringify({format: formats[0], version: 1, blocks: clean(blocks)}, null, 2);
+    if (text.length > K.limits.input) throw Error('Project size limit');
+    return text;
+  }
+  const api = Object.freeze({decode, encode});
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.KUBIXProject = api;
+})(globalThis);
+
+// The same KUBIX command language in Studio and the CLI.
+// All file operations are handled explicitly by the host.
+(function (root) {
+  'use strict';
+  const K = typeof module !== 'undefined' ? require('./core') : root.KUBIX;
+  const EMPTY = 'START\nEND';
+  const DEMO = 'START\nSET x 10\nLOOP 3\nADD x 5\nPRINT x\nENDLOOP\nEND';
+  const help = [
+    'KUBIX CMD ' + K.version + '  |  001VP',
+    'demo            Load and run the counter example',
+    'new             Start an empty program',
+    'SET x 10        Insert a block before END',
+    'ADD x 5         Add to x',
+    'PRINT x         Print x when you run the program',
+    'list            Show numbered source',
+    'replace 2 SET x 9   Replace line 2',
+    'remove 2        Remove line 2',
+    'undo            Undo the last console edit',
+    'check / ir      Validate or display intermediate code',
+    'run / trace     Run from the beginning, optionally with a trace',
+    'step [1..100]   Execute one or more instructions',
+    'vars / reset    Inspect variables or rewind execution',
+    'continue        Finish a paused run',
+    'load / save     Open or save a local project',
+    'export          Save the source as a .kbx file',
+    'license / version / clear / exit',
+    'Type help blocks for the language reference.'
+  ].join('\n');
+  const blockHelp = [
+    'START ... END     Program boundaries are added automatically in CMD.',
+    'SET n 1           Integers or double-quoted text, e.g. SET s "Hello"',
+    'ADD n 2           Integer addition',
+    'PRINT n           Print a variable',
+    'IF n 3 / ELSE / ENDIF   Compare values of the same type',
+    'LOOP 5 / ENDLOOP        Repeat a block 1 to 100 times',
+    'FUNC inc / ENDFUNC      Define a top-level function',
+    'CALL inc                Expand a function at its call site'
+  ].join('\n');
+
+  function describe(event, locations) {
+    const loc = locations[event.pc];
+    const origin = loc ? 'L' + loc.line + (loc.call ? ' (CALL L' + loc.call + ')' : '') : 'IR ' + event.pc;
+    let text = '#' + event.steps + '  ' + origin + '  ' + event.op;
+    if (event.write) text += '  ' + event.write[0] + ' = ' + JSON.stringify(event.write[1]);
+    if (event.print !== undefined) text += '  ' + JSON.stringify(event.print);
+    return text;
+  }
+
+  function create({source = EMPTY, license = ''} = {}) {
+    let draft = source, history = [], program, vm, event;
+    function rewind() {
+      program = vm = event = null;
+    }
+    rewind();
+    function change(next, keepHistory = true) {
+      if (next.length > K.limits.input) throw Error('Source size limit');
+      if (!keepHistory) history = [];
+      if (next === draft) return;
+      if (keepHistory) {
+        history.push(draft);
+        if (history.length > 32) history.shift();
+      }
+      draft = next;
+      rewind();
+    }
+    function getProgram() {
+      if (!program) program = K.compileText(draft);
+      return program;
+    }
+    function snapshot() {
+      const state = vm?.snapshot() ?? {pc: 0, steps: 0, done: false, variables: {}, output: []};
+      return {...state, last: event, location: program?.locations[event?.pc] ?? null};
+    }
+    function advance(count, trace) {
+      const p = getProgram();
+      if (!vm) vm = K.createVM(p.ir);
+      const notes = [];
+      try {
+        for (let i = 0; i < count; i++) {
+          const next = vm.step();
+          if (!next) break;
+          event = next;
+          if (trace) notes.push(describe(event, p.locations));
+          if (event.done) break;
+        }
+      } catch (err) {
+        const loc = p.locations[err.pc];
+        if (loc) {
+          err.line = loc.line;
+          err.reason = err.message;
+          err.message = 'Line ' + loc.line + ': ' + err.message;
+        }
+        throw err;
+      }
+      const s = snapshot();
+      if (trace) {
+        if (s.done) notes.push('END  ·  ' + s.steps + ' steps');
+        return notes.join('\n');
+      }
+      return s.output.length ? s.output.join('\n') : 'OK';
+    }
+    function execute(input) {
+      const text = input.trim();
+      if (!text) return '';
+      if (text.length > K.limits.input) throw Error('Source size limit');
+      const [first, ...words] = text.split(/\s+/);
+      const cmd = first.toLowerCase();
+      const arg = text.slice(first.length).trim();
+      const sourceRows = () => draft.trim().split(/\r\n?|\n/);
+      const exact = () => { if (arg) throw Error('Unexpected argument'); };
+      if (cmd === 'help' || cmd === '?') return arg.toLowerCase() === 'blocks' ? blockHelp : help;
+      if (cmd === 'version') return 'KUBIX CMD ' + K.version;
+      if (cmd === 'license') return license.trim();
+      if (cmd === 'new') { exact(); change(EMPTY); return 'OK'; }
+      if (cmd === 'demo') { exact(); change(DEMO); rewind(); return advance(Infinity, false); }
+      if (cmd === 'list') return sourceRows().map((s, i) => (i+1) + '  ' + s).join('\n');
+      if (cmd === 'check') { exact(); return 'OK  ·  ' + getProgram().ir.code.length + ' instructions'; }
+      if (cmd === 'ir') { exact(); return JSON.stringify(getProgram().ir, null, 2); }
+      if (cmd === 'reset') { exact(); rewind(); return 'OK'; }
+      if (cmd === 'vars') { exact(); return JSON.stringify(snapshot().variables, null, 2); }
+      if (cmd === 'run' || cmd === 'trace' || cmd === 'continue') {
+        exact();
+        if (cmd !== 'continue') rewind();
+        return advance(Infinity, cmd === 'trace');
+      }
+      if (cmd === 'step') {
+        if (arg && (!/^[1-9]\d{0,2}$/.test(arg) || Number(arg) > 100)) throw Error('step 1..100');
+        return advance(Number(arg || 1), true);
+      }
+      if (cmd === 'undo') {
+        if (!history.length) throw Error('Nothing to undo');
+        draft = history.pop();
+        rewind();
+        return 'OK';
+      }
+      const rows = sourceRows();
+      if (cmd === 'replace' || cmd === 'remove') {
+        const n = Number(words[0]);
+        if (!Number.isSafeInteger(n) || n <= 1 || n >= rows.length) throw Error('Choose an inner line');
+        if (cmd === 'remove') {
+          if (words.length !== 1) throw Error('remove LINE');
+          rows.splice(n - 1, 1);
+        } else {
+          const block = K.parseLine(arg.slice(words[0].length).trim(), n);
+          if (!block || ['START','END'].includes(block.op)) throw Error('Choose an inner block');
+          rows[n - 1] = K.formatBlock(block);
+        }
+      } else {
+        const b = K.parseLine(text, rows.length);
+        if (!b) return '';
+        if (b.op === 'START') { change(EMPTY); return 'START'; }
+        if (b.op === 'END') { getProgram(); return 'END'; }
+        if (rows.length >= K.limits.blocks) throw Error('Block count');
+        rows.splice(-1, 0, K.formatBlock(b));
+      }
+      change(rows.join('\n'));
+      return 'OK';
+    }
+    return Object.freeze({execute, snapshot, setSource: change, source: () => draft});
+  }
+
+  const api = Object.freeze({create, help, describe, DEMO});
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.KUBIXConsole = api;
+})(globalThis);
+
+'use strict';
+const LABELS = {
+  RU: {
+    load:'Открыть', save:'Сохранить проект', blocks:'Блоки', hint:'Перетащи блок или нажми на него',
+    easyInfo:'Циклы и условия добавляются сразу с концом. Добавь действие между ними.',
+    new:'Новая программа', examples:'Открыть пример', undo:'Отменить', redo:'Повторить',
+    reset:'Сбросить выполнение', step:'Шаг', run:'Запуск', output:'Результат',
+    source:'Код', export:'Скачать код .kbx', termHint:'Команды работают с этой программой',
+    clear:'Очистить', expand:'Развернуть консоль', collapse:'К редактору', close:'Закрыть',
+    command:'Выполнить команду', input:'Введи команду или напиши help', license:'Лицензия KUBIX',
+    names:['Примеры','Сложение','Счётчик','Функция','Приветствие'], custom:'Моя программа',
+    groups:['Данные','Условия','Циклы','Функции'], ready:'Готово к запуску', steps:'Шагов',
+    up:'Выше', down:'Ниже', remove:'Удалить', variable:'Имя переменной', fn:'Имя функции',
+    value:'Число или текст в кавычках', count:'Повторения от 1 до 100', max:'Предел 256 блоков',
+    line:'Строка', editing:'Есть несохранённые изменения', invalid:'Проверь программу',
+    need:'Сначала исправь ошибку', size:'Слишком большой файл', started:'Консоль открыта',
+    invalidFile:'Неверный формат проекта', intro:'Начни с demo или введи help. Выйти в редактор — exit.',
+    top:'Справка', copied:'Готово', keyboard:'Выполнить',
+    labels:['Начало','Конец','Задать','Прибавить','Показать','Если равно','Иначе','Конец условия',
+      'Повторить','Конец цикла','Функция','Конец функции','Вызвать'],
+    errors:['Задай переменную до использования','Проверь имя','Введи целое число или текст в кавычках',
+      'Можно прибавлять только целые числа','Для сравнения нужны значения одного типа',
+      'Число повторений от 1 до 100','Не закрыт блок','Неизвестная команда','Неверный порядок блоков',
+      'Достигнут лимит шагов','Число слишком велико','Слишком большой вывод','Функция не найдена',
+      'Не хватает аргумента','Лишний аргумент','Проверь кавычки','Добавь START в начале',
+      'Добавь END в конце','Проверь границы программы','Проверь имя и место функции','Закрой функцию командой ENDFUNC',
+      'Достигнут лимит вложенности','Изменился тип переменной в цикле','Слишком много команд после вызова функций']
+  },
+  UA: {
+    load:'Відкрити', save:'Зберегти проєкт', blocks:'Блоки', hint:'Перетягни блок або натисни на нього',
+    easyInfo:'Цикли й умови додаються одразу з кінцем. Додай дію між ними.',
+    new:'Нова програма', examples:'Відкрити приклад', undo:'Скасувати', redo:'Повторити',
+    reset:'Скинути виконання', step:'Крок', run:'Запустити', output:'Результат',
+    source:'Код', export:'Завантажити код .kbx', termHint:'Команди працюють із цією програмою',
+    clear:'Очистити', expand:'Розгорнути консоль', collapse:'До редактора', close:'Закрити',
+    command:'Виконати команду', input:'Введи команду або напиши help', license:'Ліцензія KUBIX',
+    names:['Приклади','Додавання','Лічильник','Функція','Привітання'], custom:'Моя програма',
+    groups:['Дані','Умови','Цикли','Функції'], ready:'Готово до запуску', steps:'Кроків',
+    up:'Вище', down:'Нижче', remove:'Видалити', variable:'Ім’я змінної', fn:'Ім’я функції',
+    value:'Число або текст у лапках', count:'Повторення від 1 до 100', max:'Межа 256 блоків',
+    line:'Рядок', editing:'Є незбережені зміни', invalid:'Перевір програму',
+    need:'Спочатку виправ помилку', size:'Файл завеликий', started:'Консоль відкрита',
+    invalidFile:'Неправильний формат проєкту', intro:'Почни з demo або введи help. До редактора — exit.',
+    labels:['Початок','Кінець','Задати','Додати','Показати','Якщо дорівнює','Інакше','Кінець умови',
+      'Повторити','Кінець циклу','Функція','Кінець функції','Викликати'],
+    errors:['Задай змінну перед використанням','Перевір ім’я','Введи ціле число або текст у лапках',
+      'Додавати можна лише цілі числа','Для порівняння потрібні значення одного типу',
+      'Кількість повторень від 1 до 100','Блок не закрито','Невідома команда','Перевір порядок блоків',
+      'Вичерпано ліміт кроків','Число завелике','Забагато даних для виведення','Функцію не знайдено',
+      'Бракує аргументу','Зайвий аргумент','Перевір лапки','Додай START на початку',
+      'Додай END у кінці','Перевір межі програми','Перевір ім’я та місце функції','Закрий функцію командою ENDFUNC',
+      'Вичерпано ліміт вкладеності','Тип змінної змінився в циклі','Забагато команд після виклику функцій']
+  },
+  EN: {
+    load:'Open', save:'Save project', blocks:'Blocks', hint:'Drag a block or click to add it',
+    easyInfo:'Loops and conditions come with their closing blocks. Place an action between them.',
+    new:'New program', examples:'Open example', undo:'Undo', redo:'Redo', reset:'Reset execution',
+    step:'Step', run:'Run', output:'Output', source:'Code', export:'Download .kbx source',
+    termHint:'Commands use the current program', clear:'Clear', expand:'Expand console',
+    collapse:'Back to editor', close:'Close', command:'Execute command',
+    input:'Enter a command or type help', license:'KUBIX License',
+    names:['Examples','Addition','Counter','Function','Greeting'], custom:'My program',
+    groups:['Data','Conditions','Loops','Functions'], ready:'Ready to run', steps:'Steps',
+    up:'Move up', down:'Move down', remove:'Remove', variable:'Variable name', fn:'Function name',
+    value:'Integer or double-quoted text', count:'Repeat count 1–100', max:'Maximum 256 blocks',
+    line:'Line', editing:'Unsaved changes', invalid:'Check your program', need:'Fix the error first',
+    size:'File too large', invalidFile:'Invalid project', intro:'Try demo or type help. Enter exit to return to Studio.',
+    labels:['Start','End','Set','Add','Print','If equal','Else','End if','Repeat','End loop',
+      'Function','End function','Call function']
+  }
+};
+const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or quoted text',
+  'ADD requires integers','IF type mismatch','LOOP count','Unclosed','Unknown command','Unexpected ',
+  'Execution step limit','Integer overflow','Output limit','Unknown function','Missing name',
+  'Unexpected argument','Invalid quoted text','Expected START','Expected END','Expected 2..256',
+  'Invalid FUNC declaration','Missing ENDFUNC','Nesting limit','LOOP changes','Expanded block limit'];
+
+'use strict';
+(() => {
+  const K = KUBIX;
+  const $ = id => document.getElementById(id);
+  const all = selector => [...document.querySelectorAll(selector)];
+  const elem = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const listen = (id, fn) => $(id).addEventListener('click', fn);
+  const setTip = (e, label) => {
+    e.title = label;
+    e.setAttribute('aria-label', label);
+  };
+  const languages = LABELS;
+  let t = languages.RU, mode = 'PRO', example = 1, program, issue, target = null;
+  const demos = [
+    'START\nEND',
+    'START\nSET x 10\nADD x 5\nPRINT x\nEND',
+    KUBIXConsole.DEMO,
+    'START\nFUNC inc\nADD n 1\nENDFUNC\nSET n 0\nCALL inc\nCALL inc\nPRINT n\nEND',
+    'START\nSET msg "Hello, KUBIX!"\nPRINT msg\nEND'
+  ];
+  const groups = [
+    ['SET','ADD','PRINT'], ['IF','ELSE','ENDIF'], ['LOOP','ENDLOOP'], ['FUNC','ENDFUNC','CALL']
+  ];
+  const signs = {SET:'=',ADD:'+',PRINT:'›_',IF:'?',ELSE:'↳',ENDIF:'⌟',LOOP:'↻',ENDLOOP:'⌟',FUNC:'ƒ',ENDFUNC:'⌟',CALL:'ƒ()'};
+  const group = op => op === 'PRINT' ? 'print' :
+    ['var','logic','loop','func'][groups.findIndex(g => g.includes(op))] || 'bound';
+  const label = op => t.labels[K.commands.indexOf(op)];
+  const hasName = op => ['SET','ADD','IF','PRINT','FUNC','CALL'].includes(op);
+  const hasValue = op => ['SET','ADD','IF','LOOP'].includes(op);
+  const lang = () => $('lang').value;
+  const terminal = KUBIXConsole.create({license: KUBIX_LICENSE});
+  let draft = demos[1], blocks = K.parse(draft), undo = [], redo = [];
+  let dragged = null, inputHistory = [], historyIndex = 0, scrollTo = null;
+  const compact = () => window.matchMedia('(max-width: 900px)').matches;
+  const isCore = () => mode === 'CORE';
+  const isFull = () => document.body.classList.contains('cmdOnly');
+  const isOpen = () => !$('termHistory').hidden;
+  const snapshot = () => ({draft, example, blocks: blocks.map(b => ({...b})), mode});
+  function remember(prev = snapshot()) {
+    undo.push(prev);
+    if (undo.length > 30) undo.shift();
+    redo = [];
+  }
+  function restore(from, to) {
+    if (!from.length) return;
+    to.push(snapshot());
+    const state = from.pop();
+    draft = state.draft;
+    example = state.example;
+    blocks = state.blocks;
+    mode = state.mode;
+    target = null;
+    render(true);
+  }
+  function message(e) {
+    const reason = e.reason || e.message;
+    if (reason === 'Invalid project') return t.invalidFile;
+    const key = ERROR_KEYS.findIndex(k => reason.startsWith(k));
+    const extra = reason.includes(': ') ? ' · ' + reason.split(': ').slice(1).join(': ') : '';
+    const detail = t.errors?.[key] ? t.errors[key] + extra : reason;
+    return (e.line ? t.line + ' ' + e.line + ' · ' : '') + detail;
+  }
+  function report(text, error = false) {
+    $('status').textContent = text;
+    $('status').classList.toggle('error', error);
+  }
+  function selectExample() {
+    $('examples').replaceChildren();
+    t.names.forEach((name, i) => {
+      if (i) $('examples').append(new Option(name, i));
+    });
+    const other = new Option(t.custom, '0');
+    other.disabled = true;
+    $('examples').append(other);
+    $('examples').value = String(example);
+    $('undo').disabled = !undo.length;
+    $('redo').disabled = !redo.length;
+  }
+  function localize() {
+    t = languages[lang()];
+    document.documentElement.lang = lang() === 'UA' ? 'uk' : lang().toLowerCase();
+    all('[data-t]').forEach(e => e.textContent = t[e.dataset.t]);
+    all('[data-tip]').forEach(e => setTip(e, t[e.dataset.tip]));
+    setTip($('expand'), isFull() ? t.collapse : t.expand);
+    $('command').placeholder = t.input;
+    $('build').textContent = 'KUBIX ' + K.version + '  /  001VP';
+    $('termsBody').textContent = KUBIX_LICENSE;
+  }
+  function blockLine(b) {
+    const fields = [b.op];
+    if (hasName(b.op)) fields.push(b.key || '');
+    if (hasValue(b.op)) fields.push(b.raw ?? JSON.stringify(b.value));
+    return fields.join(' ');
+  }
+  function blockDraft() { return blocks.map(blockLine).join('\n'); }
+  function sourceView() {
+    const fragment = document.createDocumentFragment();
+    const lines = draft.split('\n');
+    let depth = 0;
+    // Keep a very long comment-only file from producing a massive DOM.
+    for (let i = 0; i < Math.min(lines.length, 512); i++) {
+      const raw = lines[i].trim();
+      const op = raw.split(/\s+/, 1)[0].toUpperCase();
+      if (['ELSE','ENDIF','ENDLOOP','ENDFUNC'].includes(op)) depth = Math.max(0, depth - 1);
+      const div = elem('div');
+      div.dataset.group = group(op);
+      const row = elem('span');
+      row.style.paddingLeft = Math.min(6,depth) + 'ch';
+      row.append(elem('b', '', raw.slice(0, op.length)), document.createTextNode(raw.slice(op.length)));
+      div.append(elem('em', '', i+1), row);
+      fragment.append(div);
+      if (['IF','ELSE','LOOP','FUNC'].includes(op)) depth++;
+    }
+    if (lines.length > 512) fragment.append(elem('span', '', '…'));
+    $('source').replaceChildren(fragment);
+    $('ir').textContent = program ? JSON.stringify(program.ir.code.map((row, pc) =>
+      [pc,...row])).replaceAll('],[', '],\n [') : '';
+    $('position').textContent = program ? program.ir.code.length + ' / 256 IR' : '';
+    if (isCore()) {
+      const n = Math.min(lines.length, 2000);
+      $('lineNos').textContent = Array.from({length:n}, (_,i) => i+1).join('\n');
+      $('lineNos').scrollTop = $('editor').scrollTop;
+    }
+  }
+  function displayState(focus = false) {
+    const s = terminal.snapshot();
+    const output = s.output.join('\n');
+    $('output').textContent = output;
+    $('output').classList.toggle('long', s.output.length > 1 || output.length > 12);
+    $('stepCount').textContent = s.steps ? t.steps + ' · ' + s.steps : '';
+    $('registers').replaceChildren();
+    for (const [name, val] of Object.entries(s.variables)) {
+      const row = elem('div','var');
+      const v = elem('span','',JSON.stringify(val));
+      v.title = v.textContent;
+      row.append(elem('span','',name), v);
+      $('registers').append(row);
+    }
+    all('#workspace article').forEach((e,i) => {
+      const current = !s.done && i === s.location?.block;
+      e.classList.toggle('current',current);
+      e.classList.toggle('bad', !isCore() && i + 1 === issue?.line);
+      if (focus && current) e.scrollIntoView({block:'nearest'});
+    });
+    all('#source div').forEach((e,i) => e.classList.toggle('active', !s.done && i+1 === s.location?.line));
+    if (issue) report(message(issue), true);
+    else if (s.error) report(s.error, true);
+    else if (s.done) report('OK');
+    else if (s.last) report(t.line + ' ' + s.location.line + ' · ' + s.last.op);
+    else report(t.ready);
+    $('step').disabled = Boolean(issue);
+    $('run').disabled = Boolean(issue);
+    $('save').disabled = Boolean(issue);
+    $('export').disabled = Boolean(issue);
+    if (focus && isCore() && !s.done && s.location) {
+      const before = draft.split('\n').slice(0,s.location.line-1).join('\n');
+      const start = before.length ? before.length + 1 : 0;
+      const end = draft.indexOf('\n',start);
+      $('editor').focus();
+      $('editor').setSelectionRange(start,end === -1 ? draft.length : end);
+      $('editor').scrollTop = Math.max(0, (s.location.line-4)*26);
+    }
+  }
+  function refresh(rewind = false) {
+    terminal.setSource(draft, false);
+    if (rewind) terminal.execute('reset');
+    program = issue = null;
+    try {
+      if (!isCore()) {
+        blocks.forEach((b,i) => {
+          if (hasName(b.op) && !KUBIXVM.isName(b.key)) {
+            throw Object.assign(Error('Invalid name'), {line:i+1});
+          }
+        });
+      }
+      program = K.compileText(draft);
+    } catch (e) { issue = e; }
+    selectExample();
+    sourceView();
+    displayState();
+  }
+  function execute(cmd) {
+    if (issue) { report(message(issue), true); return; }
+    try {
+      if (cmd === 'step' && terminal.snapshot().done) terminal.execute('reset');
+      terminal.execute(cmd);
+      displayState(true);
+    } catch (e) { displayState(); report(message(e), true); }
+  }
+  function editDone(index) {
+    draft = blockDraft();
+    example = 0;
+    target = null;
+    scrollTo = index;
+    render(true);
+  }
+  function loadSource(text, id = 0) {
+    const next = K.parse(text);
+    remember();
+    example = id;
+    blocks = next;
+    draft = isCore() ? text : K.source(next);
+    target = null;
+    $('board').scrollTop = 0;
+    render(true);
+  }
+  function defaultBlock(op) {
+    const b = {op};
+    if (hasName(op)) {
+      const fn = blocks.find(x => x.op === 'FUNC');
+      b.key = op === 'CALL' ? (fn?.key || 'inc') : op === 'FUNC' ? 'inc' : 'x';
+    }
+    if (hasValue(op)) b.value = op === 'SET' ? 10 : op === 'LOOP' ? 3 : 1;
+    return b;
+  }
+  function insert(op, at) {
+    if (isCore() || !K.commands.slice(2).includes(op)) return;
+    const items = [defaultBlock(op)];
+    const pair = mode === 'EASY' && (op === 'LOOP' || op === 'IF');
+    if (pair) items.push({op:'END' + op});
+    if (blocks.length + items.length > K.limits.blocks) { report(t.max,true); return; }
+    const index = Math.max(1, Math.min(at ?? target ?? blocks.length - 1, blocks.length - 1));
+    remember();
+    blocks.splice(index, 0, ...items);
+    $('library').classList.remove('shown');
+    editDone(index);
+    if (pair) {
+      target = index + 1;
+      $('workspace').children[target]?.classList.add('drop');
+    }
+  }
+  function move(i, j) {
+    if (i === j || !Number.isInteger(i) || !Number.isInteger(j) ||
+        i <= 0 || j <= 0 || Math.max(i,j) >= blocks.length - 1) return;
+    remember();
+    const item = blocks.splice(i,1)[0];
+    blocks.splice(j,0,item);
+    editDone(j);
+  }
+  function actionButton(text, title, handler) {
+    const b = elem('button','',text);
+    setTip(b,title);
+    b.onclick = handler;
+    return b;
+  }
+  function drag(el, data) {
+    el.draggable = true;
+    el.ondragstart = e => {
+      if (e.target instanceof HTMLInputElement) { e.preventDefault(); return; }
+      dragged = data;
+      e.dataTransfer.setData('text/plain', data.op || String(data.from));
+      e.dataTransfer.effectAllowed = 'copyMove';
+    };
+    el.ondragend = () => {
+      dragged = null;
+      all('article.drop').forEach(e => e.classList.remove('drop'));
+    };
+  }
+  function palette() {
+    $('palette').replaceChildren();
+    groups.forEach((ops, i) => {
+      const selected = ops.filter(op => mode !== 'EASY' || ['SET','ADD','PRINT','IF','LOOP'].includes(op));
+      if (!selected.length) return;
+      $('palette').append(elem('h3','',t.groups[i]));
+      for (const op of selected) {
+        const b = actionButton('',op + ' · ' + label(op), () => insert(op));
+        b.dataset.op = op;
+        b.dataset.group = group(op);
+        b.append(elem('span','glyph',signs[op]),elem('span','paleLabel',label(op)),
+          elem('span','paleCode',op));
+        drag(b, {op});
+        $('palette').append(b);
+      }
+    });
+    $('easyInfo').hidden = mode !== 'EASY';
+  }
+  function field(b, isKey) {
+    const input = elem('input', isKey ? 'key' : 'value');
+    input.value = isKey ? b.key : b.raw ?? JSON.stringify(b.value);
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.maxLength = isKey ? 32 : 6146;
+    setTip(input, isKey ? (['FUNC','CALL'].includes(b.op) ? t.fn : t.variable) :
+      (b.op === 'LOOP' ? t.count : t.value));
+    let recorded = false;
+    input.onblur = () => { recorded = false; };
+    input.oninput = () => {
+      if (!recorded) { remember(); recorded = true; }
+      if (isKey) b.key = input.value;
+      else b.raw = input.value;
+      draft = blockDraft();
+      example = 0;
+      refresh(true);
+    };
+    return input;
+  }
+  function workspace() {
+    const fragment = document.createDocumentFragment();
+    let depth = 0;
+    blocks.forEach((b,i) => {
+      const op = b.op;
+      const a = elem('article');
+      a.dataset.op = op;
+      a.dataset.group = group(op);
+      if (['ENDIF','ELSE','ENDLOOP','ENDFUNC'].includes(op)) depth = Math.max(0,depth-1);
+      a.style.setProperty('--depth',depth);
+      if (['IF','ELSE','LOOP','FUNC'].includes(op)) depth++;
+      const row = elem('div','blocksRow');
+      const heading = elem('div','blockLabel');
+      heading.append(elem('strong','',op),elem('small','',label(op)));
+      a.append(elem('span','num',String(i+1).padStart(2,'0')),row);
+      row.append(heading);
+      if (i > 0 && i < blocks.length - 1) {
+        drag(a, {from:i});
+        row.prepend(elem('span','grab'));
+        const fields = elem('div','fields');
+        if (hasName(op)) fields.append(field(b,true));
+        if (hasValue(op)) {
+          if (hasName(op)) fields.append(elem('span','',op === 'ADD' ? '+' : op === 'IF' ? '==' : '='));
+          fields.append(field(b,false));
+        }
+        row.append(fields);
+        const controls = elem('div','rowTools');
+        const up = actionButton('↑',t.up,()=>move(i,i-1));
+        const down = actionButton('↓',t.down,()=>move(i,i+1));
+        up.disabled = i === 1;
+        down.disabled = i === blocks.length - 2;
+        controls.append(up,down,actionButton('×',t.remove,()=>{
+          remember();
+          blocks.splice(i,1);
+          editDone();
+        }));
+        row.append(controls);
+      }
+      a.ondragover = e => {
+        if (!dragged) return;
+        e.preventDefault();
+        a.classList.add('drop');
+      };
+      a.ondragleave = e => {
+        if (!a.contains(e.relatedTarget)) a.classList.remove('drop');
+      };
+      a.ondrop = e => {
+        e.preventDefault();
+        const data = dragged;
+        dragged = null;
+        a.classList.remove('drop');
+        if (data?.op) insert(data.op, i);
+        else if (Number.isInteger(data?.from)) move(data.from,Math.max(1, Math.min(i,blocks.length-2)));
+      };
+      fragment.append(a);
+    });
+    $('workspace').replaceChildren(fragment);
+    if (scrollTo != null && !isFull()) $('workspace').children[scrollTo]?.scrollIntoView({block:'nearest'});
+    scrollTo = null;
+  }
+  function render(rewind = false) {
+    document.body.dataset.mode = mode;
+    all('#modes button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.mode === mode));
+    $('workspace').hidden = isCore();
+    $('textPanel').hidden = !isCore();
+    if (isCore()) {
+      if ($('editor').value !== draft) $('editor').value = draft;
+    } else workspace();
+    palette();
+    refresh(rewind);
+  }
+  function changeMode(to) {
+    if (isCore() && to !== mode) {
+      if (issue) { report(t.need + ' · ' + message(issue),true); return; }
+      const canonical = K.source(program.blocks);
+      if (draft !== canonical) remember();
+      blocks = program.blocks;
+      draft = canonical;
+    }
+    target = null;
+    mode = to;
+    render();
+  }
+  function download(name, text) {
+    const url = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+    const link = elem('a');
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=> URL.revokeObjectURL(url), 1500);
+  }
+  function save(asProject) {
+    try {
+      if (issue) throw issue;
+      if (asProject) download('project.kbx.json',KUBIXProject.encode(program.blocks));
+      else download('program.kbx',draft);
+    } catch (e) { report(message(e), true); }
+  }
+  $('file').onchange = async () => {
+    const file = $('file').files[0];
+    if (!file) return;
+    try {
+      if (file.size > K.limits.input * 4) throw Error(t.size);
+      const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+      if (/\.json$/i.test(file.name) || text.trimStart().startsWith('{')) {
+        loadSource(K.source(KUBIXProject.decode(text)));
+      } else {
+        const normalized = text.replace(/\r\n?/g,'\n');
+        K.compileText(normalized);
+        loadSource(normalized);
+      }
+      if (isOpen()) appendLog(file.name + ' · OK');
+    } catch (e) {
+      report(message(e),true);
+      if (isOpen()) appendLog(message(e),'error');
+    } finally { $('file').value = ''; }
+  };
+
+  function setOpen(open) {
+    $('termHistory').hidden = !open;
+    $('toggleTerm').setAttribute('aria-expanded',open);
+    $('chev').textContent = open ? '⌄' : '⌃';
+    if (open) $('termHistory').scrollTop = $('termHistory').scrollHeight;
+  }
+  function full(open) {
+    document.body.classList.toggle('cmdOnly',open);
+    setTip($('expand'),open ? t.collapse : t.expand);
+    $('expand').textContent = open ? '⤡' : '⤢';
+    setOpen(open);
+    if (open) {
+      if (!$('termHistory').childElementCount) {
+        appendLog('KUBIX CMD   ' + K.version + '   /   001VP\n' +
+          KUBIX_LICENSE.split('\n')[0] + '\n\n' + t.intro);
+      }
+      $('command').focus();
+    }
+    if (!open && location.hash === '#cmd') location.hash = '';
+  }
+  function appendLog(text, cls = '') {
+    const log = $('termHistory');
+    const value = text.length > 32768 ? text.slice(0,32768) + '\n…' : text;
+    log.append(elem('pre', cls, value));
+    while (log.childElementCount > 100) log.firstChild.remove();
+    log.scrollTop = log.scrollHeight;
+  }
+  function command(text) {
+    const line = text.trim();
+    if (!line) return;
+    inputHistory.push(line);
+    if (inputHistory.length > 80) inputHistory.shift();
+    historyIndex = inputHistory.length;
+    $('command').value = '';
+    setOpen(true);
+    appendLog('kubix > ' + line,'cmd');
+    const cmd = line.toLowerCase();
+    if (cmd === 'clear') { $('termHistory').replaceChildren(); return; }
+    if (cmd === 'exit') { full(false); setOpen(false); return; }
+    if (cmd === 'load') { $('file').click(); return; }
+    if (cmd === 'save' || cmd === 'export') {
+      if (issue) appendLog(message(issue),'error');
+      else save(cmd === 'save');
+      return;
+    }
+    if (cmd === 'undo') {
+      if (undo.length) restore(undo, redo);
+      else appendLog('Nothing to undo','error');
+      return;
+    }
+    try {
+      if (issue && /^(run|continue|step|trace|check|ir)(\s|$)/i.test(line)) throw issue;
+      const response = terminal.execute(line);
+      const next = terminal.source();
+      if (next !== draft) {
+        remember();
+        draft = next;
+        example = 0;
+        if (!isCore()) {
+          try {
+            blocks = next.split('\n').map((s,i)=>K.parseLine(s,i+1)).filter(Boolean);
+          } catch { mode = 'CORE'; }
+        }
+        render();
+      } else displayState();
+      appendLog(response);
+    } catch (e) {
+      appendLog(message(e),'error');
+      displayState();
+    }
+    $('command').focus();
+  }
+  $('command').onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') { e.preventDefault(); command($('command').value); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      historyIndex = Math.max(0,Math.min(inputHistory.length,historyIndex + (e.key === 'ArrowUp' ? -1 : 1)));
+      $('command').value = inputHistory[historyIndex] ?? '';
+    }
+  };
+  $('editor').oninput = () => {
+    remember();
+    draft = $('editor').value;
+    example = 0;
+    refresh(true);
+  };
+  $('editor').onscroll = () => $('lineNos').scrollTop = $('editor').scrollTop;
+  $('editor').maxLength = K.limits.input;
+  $('lang').onchange = () => { localize(); render(); };
+  $('examples').onchange = () => {
+    const n = Number($('examples').value);
+    loadSource(demos[n],n);
+  };
+  all('#modes button').forEach(b => b.onclick = () => changeMode(b.dataset.mode));
+  all('.tabs [data-tab]').forEach(b => b.onclick = () => {
+    all('.tabs [data-tab]').forEach(btn => {
+      btn.setAttribute('aria-pressed',btn === b);
+      $(btn.dataset.tab).hidden = b !== btn;
+    });
+  });
+  all('[data-command]').forEach(b => b.onclick = () => command(b.dataset.command));
+  listen('new',()=>loadSource(demos[0]));
+  listen('undo',()=>restore(undo,redo));
+  listen('redo',()=>restore(redo,undo));
+  listen('load',()=>$('file').click());
+  listen('save',()=>save(true));
+  listen('export',()=>save(false));
+  listen('run',()=>execute('run'));
+  listen('step',()=>execute('step'));
+  listen('reset',()=>execute('reset'));
+  listen('openBlocks',()=>$('library').classList.add('shown'));
+  listen('hideBlocks',()=>$('library').classList.remove('shown'));
+  listen('license',()=>$('terms').showModal());
+  listen('closeTerms',()=>$('terms').close());
+  listen('toggleTerm',()=>isFull()?full(false):setOpen(!isOpen()));
+  listen('expand',()=>full(!isFull()));
+  listen('enter',()=>command($('command').value));
+  document.addEventListener('click',e=>{
+    if (compact() && !e.target.closest('#openBlocks,#library')) $('library').classList.remove('shown');
+  });
+  document.addEventListener('keydown',e=>{
+    if ($('terms').open) return;
+    if (e.key === 'Escape') {
+      $('library').classList.remove('shown');
+      if (isFull()) full(false);
+      else setOpen(false);
+    }
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key === 'Enter') { e.preventDefault(); execute('run'); }
+      if (e.key.toLowerCase() === 's') { e.preventDefault(); save(true); }
+      if (e.key === '\x60') { e.preventDefault(); full(!isFull()); }
+      if (e.key.toLowerCase() === 'z' && !e.target.closest('input,textarea')) {
+        e.preventDefault();
+        if (e.shiftKey) restore(redo,undo);
+        else restore(undo,redo);
+      }
+    }
+  });
+  localize();
+  render(true);
+  if (location.hash === '#cmd') { loadSource(demos[0]); full(true); }
+  else execute('run');
+})();
+</script>
+</body>
+</html>
