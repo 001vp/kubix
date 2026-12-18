@@ -108,7 +108,13 @@
       : 'load lesson.kbx  ·  save lesson.json  ·  export lesson.kbx';
     const text = guides[lang] ? ['KUBIX CMD ' + K.version + '  |  001VP', ...guides[lang]].join('\n')
       : help + '\nlang ru / lang ua / lang en   Help language';
-    return text + '\n\n' + fileHelp;
+    const view = ({
+      RU:'split / swap   Блоки и код / поменять стороны',
+      UA:'split / swap   Блоки та код / поміняти сторони',
+      EN:'split / swap   Show blocks and code / swap sides'
+    })[lang];
+    const local = browser ? '' : '\nstudio  ·  Studio + CMD    |    plain  ·  CMD';
+    return text + '\n' + view + local + '\n\n' + fileHelp;
   }
 
   function describe(event, locations) {
@@ -187,7 +193,7 @@
       const [first, ...words] = text.split(/\s+/);
       const cmd = first.toLowerCase();
       const arg = text.slice(first.length).trim();
-      const sourceRows = () => draft.trim().split(/\r\n?|\n/);
+      const sourceRows = () => draft.split(/\r\n?|\n/);
       const exact = () => { if (arg) throw Error('Unexpected argument'); };
       if (cmd === 'help' || cmd === '?') return guide(lang, arg.toLowerCase() === 'blocks', browser);
       if (cmd === 'lang') { setLanguage(arg); return guide(lang, false, browser); }
@@ -216,24 +222,26 @@
         return 'OK';
       }
       const rows = sourceRows();
+      const used = rows.map((s,i)=>s.trim() && !s.trim().startsWith('#') ? i : -1).filter(i=>i>=0);
+      const end = used.at(-1);
       if (cmd === 'replace' || cmd === 'remove') {
         const n = Number(words[0]);
-        if (!Number.isSafeInteger(n) || n <= 1 || n >= rows.length) throw Error('Choose an inner line');
+        if (!Number.isSafeInteger(n) || n <= used[0]+1 || n > end || end===undefined) throw Error('Choose an inner line');
         if (cmd === 'remove') {
           if (words.length !== 1) throw Error('remove LINE');
           rows.splice(n - 1, 1);
         } else {
           const block = K.parseLine(arg.slice(words[0].length).trim(), n);
           if (!block || ['START','END'].includes(block.op)) throw Error('Choose an inner block');
-          rows[n - 1] = K.formatBlock(block);
+          rows[n - 1] = rows[n-1].match(/^\s*/)[0]+K.formatBlock(block);
         }
       } else {
         const b = K.parseLine(text, rows.length);
         if (!b) return '';
         if (b.op === 'START') { change(EMPTY); return 'START'; }
         if (b.op === 'END') { getProgram(); return 'END'; }
-        if (rows.length >= K.limits.blocks) throw Error('Block count');
-        rows.splice(-1, 0, K.formatBlock(b));
+        if (used.length >= K.limits.blocks) throw Error('Block count');
+        rows.splice(end ?? rows.length, 0, K.formatBlock(b));
       }
       change(rows.join('\n'));
       return 'OK';

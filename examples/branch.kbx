@@ -1,0 +1,9 @@
+START
+SET x 10
+IF x 10
+  ADD x 5
+ELSE
+  ADD x 1
+ENDIF
+PRINT x
+END

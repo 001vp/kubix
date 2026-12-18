@@ -15,13 +15,15 @@
     e.setAttribute('aria-label', label);
   };
   const languages = LABELS;
-  let t = languages.RU, mode = 'PRO', example = 1, program, issue, target = null;
+  let t = languages.RU, mode = 'SPLIT', example = 5, program, issue, target = null;
   const demos = [
     'START\nEND',
     'START\nSET x 10\nADD x 5\nPRINT x\nEND',
     KUBIXConsole.DEMO,
     'START\nFUNC inc\nADD n 1\nENDFUNC\nSET n 0\nCALL inc\nCALL inc\nPRINT n\nEND',
-    'START\nSET msg "Hello, KUBIX!"\nPRINT msg\nEND'
+    'START\nSET msg "Hello, KUBIX!"\nPRINT msg\nEND',
+    'START\nSET x 10\nIF x 10\n  ADD x 5\nELSE\n  ADD x 1\nENDIF\nPRINT x\nEND',
+    'START\nSET title "Hello, KUBIX!"\nPRINT title\nSET text "My first website, built with blocks."\nPRINT text\nEND'
   ];
   const groups = [
     ['SET','ADD','PRINT'], ['IF','ELSE','ENDIF'], ['LOOP','ENDLOOP'], ['FUNC','ENDFUNC','CALL']
@@ -34,10 +36,23 @@
   const hasValue = op => ['SET','ADD','IF','LOOP'].includes(op);
   const lang = () => $('lang').value;
   const terminal = KUBIXConsole.create({license: KUBIX_LICENSE, browser: true});
-  let draft = demos[1], blocks = K.parse(draft), undo = [], redo = [];
+  let draft = demos[example], blocks = K.parse(draft), undo = [], redo = [];
   let dragged = null, inputHistory = [], historyIndex = 0, scrollTo = null;
   const compact = () => window.matchMedia('(max-width: 900px)').matches;
-  const isCore = () => mode === 'CORE';
+  const isSplit = () => mode === 'SPLIT';
+  const isCore = () => mode === 'CORE' || isSplit();
+  const flow = createFlow({$,elem,group,setTip,echo,
+    report: (problem) => report(typeof problem === 'string' ? problem : message(problem),true),
+    apply: (source,record,line,note) => {
+      if (record) remember();
+      draft = source;
+      example = 0;
+      $('editor').value = draft;
+      refresh(true);
+      flow.reveal(line,false);
+      if (note) echo(note);
+    }
+  });
   const isFull = () => document.body.classList.contains('cmdOnly');
   const isOpen = () => !$('termHistory').hidden;
   const snapshot = () => ({draft, example, blocks: blocks.map(b => ({...b})), mode});
@@ -156,8 +171,13 @@
     else report(t.ready);
     $('step').disabled = Boolean(issue);
     $('run').disabled = Boolean(issue);
-    $('save').disabled = Boolean(issue);
-    $('export').disabled = Boolean(issue);
+    $('save').disabled = $('buildApp').disabled = Boolean(issue);
+    $('export').disabled = $('getCode').disabled = Boolean(issue);
+    if (isSplit() && !issue && !s.done && s.location) {
+      if (focus) flow.reveal(s.location.line,true);
+      else flow.mark(s.location.line,true);
+      return;
+    }
     if (focus && isCore() && !s.done && s.location) {
       const before = draft.split('\n').slice(0,s.location.line-1).join('\n');
       const start = before.length ? before.length + 1 : 0;
@@ -183,6 +203,7 @@
     } catch (e) { issue = e; }
     selectExample();
     sourceView();
+    if (isSplit()) flow.update(draft,program,issue);
     displayState();
   }
   function execute(cmd) {
@@ -207,6 +228,7 @@
     blocks = next;
     draft = isCore() ? text : K.source(next);
     target = null;
+    $('lastCmd').textContent = '';
     $('board').scrollTop = 0;
     render(true);
   }
@@ -363,6 +385,9 @@
   function render(rewind = false) {
     document.body.dataset.mode = mode;
     all('#modes button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.mode === mode));
+    $('flow').hidden = $('swap').hidden = !isSplit();
+    $('library').classList.remove('shown');
+    $('echo').hidden = !isSplit() || isOpen() || !$('lastCmd').textContent;
     $('workspace').hidden = isCore();
     $('textPanel').hidden = !isCore();
     if (isCore()) {
@@ -372,7 +397,7 @@
     refresh(rewind);
   }
   function changeMode(to) {
-    if (isCore() && to !== mode) {
+    if (isCore() && !['CORE','SPLIT'].includes(to)) {
       if (issue) { report(t.need + ' · ' + message(issue),true); return; }
       const canonical = K.source(program.blocks);
       if (draft !== canonical) remember();
@@ -393,6 +418,7 @@
     link.remove();
     setTimeout(()=> URL.revokeObjectURL(url), 1500);
   }
+  setupBuild({$,download,get:()=>({draft,program,lang:lang(),website:example===6})});
   function save(asProject) {
     try {
       if (issue) throw issue;
@@ -422,6 +448,7 @@
 
   function setOpen(open) {
     $('termHistory').hidden = !open;
+    $('echo').hidden = open || !isSplit() || !$('lastCmd').textContent;
     $('toggleTerm').setAttribute('aria-expanded',open);
     $('chev').textContent = open ? '⌄' : '⌃';
     if (open) $('termHistory').scrollTop = $('termHistory').scrollHeight;
@@ -447,6 +474,12 @@
     while (log.childElementCount > 100) log.firstChild.remove();
     log.scrollTop = log.scrollHeight;
   }
+  function echo(note) {
+    appendLog('kubix > '+note,'cmd');
+    $('lastCmd').textContent = note;
+    $('echo').hidden = false;
+    if (!isFull()) setOpen(false);
+  }
   function command(text) {
     const line = text.trim();
     if (!line) return;
@@ -459,6 +492,13 @@
     const cmd = line.toLowerCase();
     if (cmd === 'clear') { $('termHistory').replaceChildren(); return; }
     if (cmd === 'exit') { full(false); setOpen(false); return; }
+    if (cmd === 'split' || cmd === 'swap') {
+      full(false);
+      setOpen(false);
+      changeMode('SPLIT');
+      if (cmd === 'swap') $('swap').click();
+      return;
+    }
     if (cmd === 'load') { $('file').click(); return; }
     if (cmd === 'save' || cmd === 'export') {
       if (issue) appendLog(message(issue),'error');
@@ -489,6 +529,7 @@
           } catch { mode = 'CORE'; }
         }
         render();
+        if (isSplit() && program && !isFull()) flow.reveal(program.lines.at(-2),false);
       } else displayState();
       appendLog(response);
     } catch (e) {
@@ -511,6 +552,7 @@
     draft = $('editor').value;
     example = 0;
     refresh(true);
+    if (isSplit()) flow.caret();
   };
   $('editor').onscroll = () => $('lineNos').scrollTop = $('editor').scrollTop;
   $('editor').maxLength = K.limits.input;
@@ -533,6 +575,11 @@
   listen('load',()=>$('file').click());
   listen('save',()=>save(true));
   listen('export',()=>save(false));
+  listen('getCode',()=>save(false));
+  listen('swap',()=>{
+    const swapped = document.body.classList.toggle('reversed');
+    $('swap').setAttribute('aria-pressed',swapped);
+  });
   listen('run',()=>execute('run'));
   listen('step',()=>execute('step'));
   listen('reset',()=>execute('reset'));
@@ -547,7 +594,7 @@
     if (compact() && !e.target.closest('#openBlocks,#library')) $('library').classList.remove('shown');
   });
   document.addEventListener('keydown',e=>{
-    if ($('terms').open) return;
+    if ($('terms').open || $('builder').open) return;
     if (e.key === 'Escape') {
       $('library').classList.remove('shown');
       if (isFull()) full(false);
@@ -568,4 +615,19 @@
   render(true);
   if (location.hash === '#cmd') { loadSource(demos[0]); full(true); }
   else execute('run');
+  pairStudio({
+    read:()=>draft,valid:()=>!issue,
+    receive:source=>{
+      if (source===draft) return;
+      remember();
+      draft=source;
+      example=0;
+      mode='SPLIT';
+      render(true);
+    },
+    status:key=>{
+      if ($('syncState').textContent!==t[key]) $('syncState').textContent=t[key];
+      $('syncState').classList.toggle('error',key!=='paired');
+    }
+  });
 })();

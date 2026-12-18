@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; frame-src 'self' about:; base-uri 'none'; form-action 'none';">
   <title>KUBIX Studio</title>
   <style>:root{
   color-scheme:dark;--bg:#101114;--panel:#16181c;--line:#2b2e33;--paper:#e8ebef;
@@ -241,15 +241,176 @@ body.cmdOnly #toggleTerm{font-size:16px}
  .fields input{width:42px}.rowTools button{width:22px}.blockLabel strong{font-size:11px}
  .cube{width:21px;height:23px}.util{gap:2px}.util button{padding:5px 3px}
 }
+/* Split shares the same toolbar, source, execution state and prompt as the other modes. */
+.splitIcon{display:inline-block;vertical-align:-1px;width:14px;height:12px;border:1.5px solid currentColor;border-radius:3px;margin-right:6px;background:linear-gradient(90deg,currentColor 44%,transparent 44%)}
+body[data-mode=SPLIT]{--flow:1;--code:2;--left:54fr;--right:46fr}
+body[data-mode=SPLIT].reversed{--flow:2;--code:1;--left:46fr;--right:54fr}
+body[data-mode=SPLIT]:not(.cmdOnly) main{display:grid;grid-template-columns:minmax(0,var(--left)) minmax(0,var(--right));grid-template-rows:auto minmax(0,1fr) clamp(112px,17vh,186px) auto}
+body[data-mode=SPLIT] :is(.design,#board){display:contents}
+body[data-mode=SPLIT] :is(#library,#inspect,#openBlocks){display:none}
+body[data-mode=SPLIT] .tools{grid-area:1/1/2/-1;justify-content:flex-start;padding:10px 22px;gap:12px}
+body[data-mode=SPLIT] .foot{grid-area:4/1/5/-1;min-height:31px;padding:5px 22px}
+body[data-mode=SPLIT] #textPanel{grid-column:var(--code);grid-row:2;min-width:0;min-height:0;height:auto}
+body[data-mode=SPLIT] #inspector{grid-column:var(--code);grid-row:3;min-height:0;border-left:0;border-top:1px solid var(--line);overflow:auto}
+body[data-mode=SPLIT] .outputArea{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px 22px;padding:14px 22px;height:100%;max-height:none}
+body[data-mode=SPLIT] .sidehead{grid-column:1/-1}
+body[data-mode=SPLIT] h2,#sourceTitle{font:650 14px/1.4 system-ui,sans-serif;color:var(--paper);letter-spacing:0}
+body[data-mode=SPLIT] #output{margin:0;min-height:0;max-height:none;padding:10px 14px;font-size:23px}
+body[data-mode=SPLIT] #output.long{font:14px/1.45 var(--mono)}
+body[data-mode=SPLIT] #registers{overflow:auto;min-height:0}
+body[data-mode=SPLIT] .var:first-child{border:0}
+#swap{font-size:12px;padding:5px 11px;display:flex;align-items:center;gap:8px;margin-left:6px;color:#c9cdd3}
+#swap span:first-child{font-size:19px;line-height:1;color:var(--lime)}
+#flow{grid-column:var(--flow);grid-row:2/4;display:flex;flex-direction:column;position:relative;min-height:0;min-width:0;border-right:1px solid #353940}
+.reversed #flow{border-left:1px solid #353940;border-right:0}
+#flowPort{flex:1;min-height:0;overflow:auto;display:flex;position:relative;outline-offset:-2px;background:radial-gradient(ellipse at center,#252e3928,transparent 73%),radial-gradient(#30343b .8px,transparent 1px) 0 0 / 18px 18px,#101215}
+#flowSize{position:relative;flex:none;margin:auto;overflow:clip}
+#map{position:absolute;top:0;left:0;transform-origin:0 0}
+#map svg{position:absolute;inset:0;pointer-events:none;color:#767f8b}
+#map .yes,#map .repeat{color:#6edac1}
+#map .no{color:#ffb67b}
+#map .choice{position:absolute;font:600 11px/20px var(--mono);background:#161f21;text-align:center;border:1px solid #2d554d;border-radius:20px;white-space:nowrap}
+#map .choice.no{border-color:#674728;background:#2a2119}
+#map .choice .jump{width:100%;height:100%;min-height:0;justify-content:center;font-size:11px;gap:5px;padding:0}
+#map .choice .jump small{color:inherit;opacity:.8;font-size:10px}
+.node{position:absolute;display:flex;align-items:center;gap:6px;padding:5px 9px;background:var(--fill);border:1px solid var(--edge);border-radius:10px;box-shadow:0 3px 7px #0003,inset 0 1px 0 #ffffff08;color:var(--tone);font:14px var(--mono)}
+.node[data-group=bound]{border-radius:22px}
+.node:is([data-group=bound],[data-op^=END]) .jump{justify-content:center}
+.jump{min-height:0;flex:auto;display:flex;align-items:center;gap:8px;padding:0 2px;min-width:max-content;height:100%;line-height:1;font:600 14px var(--mono)}
+.jump small{font-weight:400;color:#a7b0be;font-size:11px}
+.jump strong{font-weight:650}
+.node input{background:#080b116e;color:#f6f8fa;border:1px solid #ffffff20;height:28px;text-align:center;font:14px var(--mono);border-radius:6px;width:42px;min-width:0;padding:0 4px}
+.node input:only-of-type,.node .value{flex:1}
+.node input:focus{background:#0d1015}
+.node:hover,.node:focus-within{border-color:var(--tone)}
+#map .linked{border-color:var(--lime);box-shadow:0 0 0 3px #defc4830}
+#map .operator{font-weight:600}
+#graphNote{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:12px;text-align:center;max-width:95%;width:max-content;padding:6px 10px;background:#35221ff0;color:#ffb5a1;border:1px solid #664638;border-radius:6px;pointer-events:none}
+.paused #map .node:not(:focus-within),.paused #map .choice{opacity:.52}
+.paused #map button:disabled{opacity:1}
+.flowHead,.sourceHead{display:flex;align-items:center;gap:10px;height:49px;flex:none;justify-content:flex-start;padding:0 21px;border-bottom:1px solid var(--line);background:#15171b}
+#blockCount,#lineLabel,.fileName,#fit,#getCode{font:12px var(--mono);color:#a3aab5}
+#blockCount{color:var(--lime)}
+.flowHead button,#getCode{padding:2px 6px;min-height:27px}
+.flowHead button:not(#fit){font:17px var(--mono);color:#b4bbc5}
+#fit{min-width:46px;padding:3px;text-align:center}
+#getCode{color:var(--lime);border:1px solid #353940;padding:3px 8px}
+#sourceTitle,.fileName{white-space:nowrap}
+#codePad{position:relative;min-width:0;flex:1}
+#editor,#ink{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#ink{white-space:pre;font:15px/26px var(--mono);tab-size:2;padding:0 15px;overflow:hidden;user-select:none;pointer-events:none;display:none}
+#editor,#ink,#lineNos{font-variant-ligatures:none;letter-spacing:0}
+#ink div{height:26px;min-width:100%;width:max-content}
+#ink b{color:var(--tone);font-weight:400}
+#ink .literal{color:#f6d785}
+#ink .comment{color:#849180}
+#ink .linked{background:#d8f75410;box-shadow:-15px 0 #d8f75410,15px 0 #d8f75410}
+#ink .bad{background:#ed725424;box-shadow:-15px 0 #ed725424}
+body[data-mode=SPLIT] .painted #editor{color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--lime)}
+body[data-mode=SPLIT] .painted #editor::selection{color:transparent;background:#b2d4fc38}
+body[data-mode=SPLIT] .painted #ink{display:block}
+body[data-mode=SPLIT] .editor{padding:20px 0}
+body[data-mode=SPLIT] :is(#ink,#editor,#lineNos){font-size:16px}
+@media(forced-colors:active){
+ body[data-mode=SPLIT] .painted #editor{color:CanvasText;-webkit-text-fill-color:CanvasText}
+ body[data-mode=SPLIT] .painted #ink{display:none}
+}
+@media(min-width:701px) and (max-height:820px){
+ body[data-mode=SPLIT] header{height:56px}
+ body[data-mode=SPLIT] .tools{padding:6px 14px}
+ body[data-mode=SPLIT] .outputArea{padding:9px 16px;gap:6px 16px}
+ body[data-mode=SPLIT] :is(.flowHead,.sourceHead){height:40px}
+ body[data-mode=SPLIT] .editor{padding:10px 0}
+ body[data-mode=SPLIT] #termHistory{height:clamp(75px,15vh,130px)}
+ body[data-mode=SPLIT].cmdOnly #termHistory{height:auto}
+}
+@media(max-width:980px){
+ .flowHead,.sourceHead{gap:5px;padding:0 12px}
+
+ body[data-mode=SPLIT] .tools{gap:6px;padding:7px 11px}
+ #swap{padding:4px 9px;margin:0}
+ #swap span:last-child{display:none}
+ .modes button{padding:4px 9px}
+}
+@media(max-width:760px){.util{gap:1px}.brand{gap:6px}.modes button{padding:4px 7px}.splitIcon{display:none}}
+@media(max-width:700px){
+ body[data-mode=SPLIT]:not(.cmdOnly) main{display:flex;flex-direction:column}
+ body[data-mode=SPLIT] .tools{order:-3;gap:7px}
+ body[data-mode=SPLIT] .runTools{width:auto;margin-left:auto}
+ body[data-mode=SPLIT] #examples{max-width:140px}
+ body[data-mode=SPLIT] #flow{height:clamp(335px,49dvh,520px);border:0;border-bottom:1px solid var(--line)}
+ body[data-mode=SPLIT] #textPanel{height:320px}
+ body[data-mode=SPLIT] #inspector{height:140px}
+ body[data-mode=SPLIT].reversed #textPanel{order:-2}
+ body[data-mode=SPLIT].reversed #inspector{order:-1}
+ body[data-mode=SPLIT] .editor{padding:9px 0}
+ body[data-mode=SPLIT] #ink{padding:0 9px}
+ body[data-mode=SPLIT] .foot{padding:7px 12px}
+ body[data-mode=SPLIT] .outputArea{padding:10px 12px}
+ .flowHead,.sourceHead{height:40px;padding:0 10px;gap:3px}
+ #blockCount{margin-left:4px}
+ .fileName{margin-left:6px}
+ .flowHead button:not(#fit){padding:1px 4px}
+
+ #lineLabel{font-size:11px}
+ #swap span:first-child{transform:rotate(90deg)}
+}
+@media(max-width:540px){
+ body[data-mode=SPLIT] .runTools{width:100%;justify-content:flex-end}
+ body[data-mode=SPLIT] #reset{margin-right:auto}
+ #swap{width:35px;justify-content:center}
+}
+@media(max-width:370px){#blockCount,#lineLabel{display:none}#fit{min-width:38px}.flowHead{padding:0 5px}}
+#parts{display:flex;align-items:center;gap:7px;justify-content:center;padding:9px 12px;border-bottom:1px solid var(--line);background:#131619}
+.part{flex:1;max-width:91px;padding:3px 4px;color:var(--tone);border:1px solid var(--edge);font:600 13px var(--mono);background:var(--fill);min-height:32px;border-radius:7px;cursor:grab}
+.part:hover{border-color:var(--tone);background:var(--tint);color:var(--tone)}
+.part:active,.node:active{cursor:grabbing}
+.node[draggable=true] .jump{cursor:grab}
+#dragHint{font-size:12px;color:#aab1bd}
+#map .drop,#codePad.drop,#flowPort.drop{box-shadow:inset 0 3px var(--lime);outline:1px solid var(--lime);outline-offset:-1px}
+#map .drop.after{box-shadow:inset 0 -3px var(--lime)}
+#deleteBlock{font-size:21px;border-right:1px solid var(--line);border-radius:0;padding:0 13px 0 6px}
+#deleteBlock.drop,#deleteBlock:hover{color:#ffa59c}
+#echo{display:flex;gap:12px;align-items:center;padding:5px 22px 1px;min-height:28px;font:14px var(--mono);color:var(--paper);background:#121719}
+#echo b{color:var(--lime);white-space:nowrap;font-weight:500}
+#lastCmd{white-space:pre;overflow:auto;max-height:58px;flex:auto;min-width:0;font:14px/19px var(--mono)}
+#syncState{font-size:11px;color:var(--lime)}
+#syncState.error{color:#ffa59c}
+body:not([data-mode=SPLIT]) #buildApp{display:none}
+#buildApp{color:var(--lime)}
+@media(max-width:1080px){#dragHint{display:none}.part{font-size:12px}}
+@media(max-width:850px){#parts{gap:4px;padding:6px}.part{padding:2px;font-size:11px}#echo{padding:6px 12px}}
+@media(max-width:700px){body[data-mode=SPLIT] #flow{height:clamp(395px,55dvh,565px)}.part{min-height:34px}body[data-mode=SPLIT] .runTools{gap:4px}body[data-mode=SPLIT] #run{min-width:85px}}
+@media(max-width:380px){.part{font-size:10px}body[data-mode=SPLIT] #step{min-width:0}#parts{gap:3px}#echo{gap:6px}}
+#builder{background:#17191e;color:var(--paper);padding:20px;width:min(1020px,96vw);max-width:none;max-height:94dvh;border:1px solid #454953;border-radius:16px}
+#builder::backdrop{background:#000b}
+.buildGrid,.downloads,.cost{display:flex;gap:12px}
+.buildGrid{margin-top:16px;gap:22px}
+#builder .config{width:315px;display:grid;gap:9px;font-size:13px}
+.config>label{display:grid;gap:4px;font-weight:600}
+.config input,.config select{border:1px solid #454953;padding:7px 10px;background:#101215}
+.config h3{margin:9px 0 0;font-size:15px}
+.config p{font-size:12px;color:#afb5bf;line-height:1.5}
+.cost{align-items:center;justify-content:space-between}
+.cost input{width:108px;text-align:right;font:13px var(--mono)}
+.cost output{color:var(--lime);font:14px var(--mono)}
+.cost:last-child{border-top:1px solid var(--line);padding-top:8px}
+.downloads button{flex:1}
+.preview{border:1px solid #32373f;border-radius:10px;flex:1;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.preview button[aria-pressed=true]{color:var(--lime)}
+.preview iframe,.preview pre{margin:0;border:0;width:100%;height:100%;background:#101215;min-height:0}
+.preview pre{overflow:auto;padding:14px 18px}
+@media(max-width:760px){.buildGrid{display:block}#builder .config{width:100%}#builder{padding:14px}.preview{height:340px;margin-top:16px}}
 </style>
 </head>
-<body data-mode="PRO">
+<body data-mode="SPLIT">
   <header>
     <div class="brand"><div class="cube" aria-hidden="true"><i></i><i></i><i></i></div>
       <h1>KUBIX<span> Studio</span></h1>
     </div>
     <div class="modes" id="modes" role="group" aria-label="Studio">
-      <button data-mode="EASY">Easy</button><button data-mode="PRO" aria-pressed="true">Pro</button><button data-mode="CORE">Core</button>
+      <button data-mode="SPLIT" aria-pressed="true"><i class="splitIcon" aria-hidden="true"></i>Split</button>
+      <button data-mode="EASY">Easy</button><button data-mode="PRO">Pro</button><button data-mode="CORE">Core</button>
     </div>
     <div class="util">
       <button id="load" data-t="load"></button><input type="file" id="file" accept=".json,.kbx,.logos,application/json,text/plain" hidden>
@@ -274,19 +435,37 @@ body.cmdOnly #toggleTerm{font-size:16px}
           <button id="undo" class="square" data-tip="undo">↶</button>
           <button id="redo" class="square" data-tip="redo">↷</button>
         </div>
+        <button id="swap" class="outline" data-tip="swap" hidden><span aria-hidden="true">⇄</span> <span data-t="swap"></span></button>
         <div class="runTools">
           <button class="mobile" id="openBlocks" data-t="blocks"></button>
           <button id="reset" class="square" data-tip="reset">↺</button>
           <button id="step" class="outline"><span class="stepIcon" aria-hidden="true"></span><span data-t="step"></span></button>
+          <button id="buildApp" class="outline" data-t="build"></button>
           <button id="run" class="lime"><span class="play" aria-hidden="true"></span><span data-t="run"></span></button>
         </div>
       </div>
       <div class="board" id="board">
+        <section id="flow" hidden>
+          <div class="flowHead">
+            <h2 data-t="blocks"></h2><span id="blockCount"></span>
+            <span class="space"></span>
+            <span id="dragHint" data-t="drag"></span><span class="space"></span>
+            <button id="deleteBlock" data-tip="remove">×</button>
+            <button id="smaller" data-tip="smaller">−</button>
+            <button id="fit" data-tip="fit"></button>
+            <button id="larger" data-tip="larger">+</button>
+          </div>
+          <div id="parts" role="group" data-tip="add"></div>
+          <div id="flowPort" tabindex="0" data-tip="blocks">
+            <div id="flowSize"><div id="map"></div></div>
+          </div>
+          <p id="graphNote" hidden data-t="frozen"></p>
+        </section>
         <div id="workspace"></div>
         <div id="textPanel" hidden>
-          <div class="sourceHead"><span>program.kbx</span><span>UTF-8</span></div>
+          <div class="sourceHead"><span id="sourceTitle" data-t="source"></span><span class="fileName">program.kbx</span><span class="space"></span><span id="lineLabel"></span><button id="getCode" data-tip="export">↓ .kbx</button></div>
           <div class="editor"><pre id="lineNos" aria-hidden="true"></pre>
-            <textarea id="editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="KUBIX source"></textarea>
+            <div id="codePad"><pre id="ink" aria-hidden="true"></pre><textarea id="editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="KUBIX source"></textarea></div>
           </div>
         </div>
       </div>
@@ -314,18 +493,42 @@ body.cmdOnly #toggleTerm{font-size:16px}
   <section id="terminal">
     <div class="termHead">
       <button id="toggleTerm" aria-expanded="false"><b class="promptSign">&gt;_</b> KUBIX CMD <span id="chev">⌃</span></button>
-      <span id="termHint" data-t="termHint"></span>
+      <span id="termHint" data-t="termHint"></span><span id="syncState" role="status"></span>
       <span class="space"></span>
       <button data-command="help">help</button><button data-command="clear" data-t="clear"></button>
       <button id="expand" data-tip="expand">⤢</button>
     </div>
     <div id="termHistory" role="log" aria-live="polite" tabindex="0" hidden></div>
+    <div id="echo" hidden><b>kubix &gt;</b><pre id="lastCmd"></pre></div>
     <div class="prompt"><label for="command">kubix &gt;</label>
       <input id="command" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="8192">
       <button id="enter" data-tip="command">↵</button>
     </div>
     <div class="terminalFoot"><span id="build"></span><button id="license" data-t="license"></button></div>
   </section>
+  <dialog id="builder" aria-labelledby="builderTitle">
+    <div class="sidehead"><h2 id="builderTitle" data-t="buildTitle"></h2><button id="dismiss" class="square" data-tip="close">×</button></div>
+    <div class="buildGrid">
+      <div class="config">
+        <label><span data-t="appTitle"></span><input id="appName" value="KUBIX" maxlength="90"></label>
+        <label><span data-t="type"></span><select id="kind"><option value="app" data-t="app"></option><option value="page" data-t="page"></option></select></label>
+        <p id="webHint" data-t="webHint" hidden></p>
+        <div class="downloads"><button id="downloadWeb" class="lime">↓ HTML</button><button id="downloadJs" class="outline">↓ JavaScript</button></div>
+        <h3 data-t="estimate"></h3>
+        <p data-t="estimateHint"></p>
+        <div class="cost"><label for="rate"><span data-t="rate"></span> × <span id="units"></span></label><input id="rate" type="number" min="0" max="9999999" step=".01" placeholder="0.00"></div>
+        <div class="cost"><label for="deploy" data-t="deploy"></label><input id="deploy" type="number" min="0" max="9999999" step=".01" placeholder="0.00"></div>
+        <div class="cost"><label for="month" data-t="month"></label><input id="month" type="number" min="0" max="9999999" step=".01" placeholder="0.00"></div>
+        <div class="cost"><span data-t="subtotal"></span><output id="subtotal"></output></div>
+        <div class="cost"><strong data-t="total"></strong><output id="total"></output></div>
+      </div>
+      <section class="preview">
+        <div><button id="seeWeb" data-t="preview" aria-pressed="true"></button><button id="seeJs" aria-pressed="false">JavaScript</button></div>
+        <iframe id="web" sandbox="allow-scripts" title="KUBIX HTML"></iframe>
+        <pre id="jsPreview" tabindex="0" hidden></pre>
+      </section>
+    </div>
+  </dialog>
   <dialog id="terms"><button id="closeTerms" class="square" data-tip="close">×</button><pre id="termsBody"></pre></dialog>
   <script>
 const KUBIX_LICENSE = "KUBIX Personal & Learning License 1.0\nCopyright (c) 2026 001VP\n\nScope\nThis license covers the KUBIX code, Studio, CMD, virtual machine, examples\nand documentation distributed with this notice by the rights holder (001VP).\nAny separately identified third-party material keeps its own terms.\n\nPermission\nYou may download, keep backup copies of, run, study and privately modify\nKUBIX free of charge for personal noncommercial projects, noncommercial\nteaching and learning, and local evaluation. Retain this license and the\ncopyright notice in your copies. You may share links to the official public\nrepository. Rights provided by applicable law and the terms of the hosting\nplatform, including GitHub's public viewing and forking features, are preserved.\n\nReserved uses\nCommercial use of KUBIX itself, redistribution of copies or modified builds\noutside those platform permissions, sublicensing, and offering KUBIX as a\nhosted service require separate written permission from the rights holder.\nThis license does not authorize use of the KUBIX name or marks to imply\nendorsement. All rights not expressly granted are reserved.\n\nYour work\nNo rights in your original programs, data or output are claimed under this\nlicense. You may share your own programs and output. Including KUBIX code\nor its runtime in a product remains subject to the terms above.\n\nWarranty\nKUBIX is provided as is. To the extent permitted by applicable law, the\nrights holder disclaims warranties and liability for damages resulting from\nuse of KUBIX. Nothing in this license limits rights that cannot be waived.\n\nProject and licensing inquiries\nhttps://github.com/001vp/kubix";
@@ -656,14 +859,14 @@ const KUBIX_LICENSE = "KUBIX Personal & Learning License 1.0\nCopyright (c) 2026
 
   function compileText(text) {
     const {blocks, lines} = read(text);
-    return {blocks, ...compileDebug(blocks, lines)};
+    return {blocks, lines, ...compileDebug(blocks, lines)};
   }
   function source(blocks) {
     compileDebug(blocks);
     return blocks.map(formatBlock).join('\n');
   }
   const api = Object.freeze({
-    version: '0.6.0', commands, limits, validateBlock, parseLine, formatBlock, source, compileDebug,
+    version: '0.7.0', commands, limits, validateBlock, parseLine, formatBlock, source, compileDebug,
     compileText, parse: text => compileText(text).blocks, compile: b => compileDebug(b).ir,
     run: VM.run, createVM: VM.create, verify: VM.verify
   });
@@ -809,7 +1012,13 @@ const KUBIX_LICENSE = "KUBIX Personal & Learning License 1.0\nCopyright (c) 2026
       : 'load lesson.kbx  ·  save lesson.json  ·  export lesson.kbx';
     const text = guides[lang] ? ['KUBIX CMD ' + K.version + '  |  001VP', ...guides[lang]].join('\n')
       : help + '\nlang ru / lang ua / lang en   Help language';
-    return text + '\n\n' + fileHelp;
+    const view = ({
+      RU:'split / swap   Блоки и код / поменять стороны',
+      UA:'split / swap   Блоки та код / поміняти сторони',
+      EN:'split / swap   Show blocks and code / swap sides'
+    })[lang];
+    const local = browser ? '' : '\nstudio  ·  Studio + CMD    |    plain  ·  CMD';
+    return text + '\n' + view + local + '\n\n' + fileHelp;
   }
 
   function describe(event, locations) {
@@ -888,7 +1097,7 @@ const KUBIX_LICENSE = "KUBIX Personal & Learning License 1.0\nCopyright (c) 2026
       const [first, ...words] = text.split(/\s+/);
       const cmd = first.toLowerCase();
       const arg = text.slice(first.length).trim();
-      const sourceRows = () => draft.trim().split(/\r\n?|\n/);
+      const sourceRows = () => draft.split(/\r\n?|\n/);
       const exact = () => { if (arg) throw Error('Unexpected argument'); };
       if (cmd === 'help' || cmd === '?') return guide(lang, arg.toLowerCase() === 'blocks', browser);
       if (cmd === 'lang') { setLanguage(arg); return guide(lang, false, browser); }
@@ -917,24 +1126,26 @@ const KUBIX_LICENSE = "KUBIX Personal & Learning License 1.0\nCopyright (c) 2026
         return 'OK';
       }
       const rows = sourceRows();
+      const used = rows.map((s,i)=>s.trim() && !s.trim().startsWith('#') ? i : -1).filter(i=>i>=0);
+      const end = used.at(-1);
       if (cmd === 'replace' || cmd === 'remove') {
         const n = Number(words[0]);
-        if (!Number.isSafeInteger(n) || n <= 1 || n >= rows.length) throw Error('Choose an inner line');
+        if (!Number.isSafeInteger(n) || n <= used[0]+1 || n > end || end===undefined) throw Error('Choose an inner line');
         if (cmd === 'remove') {
           if (words.length !== 1) throw Error('remove LINE');
           rows.splice(n - 1, 1);
         } else {
           const block = K.parseLine(arg.slice(words[0].length).trim(), n);
           if (!block || ['START','END'].includes(block.op)) throw Error('Choose an inner block');
-          rows[n - 1] = K.formatBlock(block);
+          rows[n - 1] = rows[n-1].match(/^\s*/)[0]+K.formatBlock(block);
         }
       } else {
         const b = K.parseLine(text, rows.length);
         if (!b) return '';
         if (b.op === 'START') { change(EMPTY); return 'START'; }
         if (b.op === 'END') { getProgram(); return 'END'; }
-        if (rows.length >= K.limits.blocks) throw Error('Block count');
-        rows.splice(-1, 0, K.formatBlock(b));
+        if (used.length >= K.limits.blocks) throw Error('Block count');
+        rows.splice(end ?? rows.length, 0, K.formatBlock(b));
       }
       change(rows.join('\n'));
       return 'OK';
@@ -947,9 +1158,119 @@ const KUBIX_LICENSE = "KUBIX Personal & Learning License 1.0\nCopyright (c) 2026
   else root.KUBIXConsole = api;
 })(globalThis);
 
+// Translate verified, inlined IR into readable JavaScript. No eval or external runtime.
+(function(root){
+  'use strict';
+  const K=typeof module!=='undefined'?require('./core'):root.KUBIX;
+  const literal=value=>JSON.stringify(value).replace(/</g,'\\u003c').replace(/>/g,'\\u003e')
+    .replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+  function translate(source) {
+    const {ir,locations}=K.compileText(source);
+    const js=[
+      '// Generated by KUBIX '+K.version,
+      '"use strict";',
+      'function kubix() {',
+      '  const data = Object.create(null), output = [];',
+      '  let steps = 0, bytes = 0;',
+      '  function tick() {',
+      '    if (++steps > '+K.limits.steps+') throw Error("Execution step limit");',
+      '  }',
+      '  function print(value) {',
+      '    const text = String(value);',
+      '    bytes += new TextEncoder().encode(text).length + 1;',
+      '    if (bytes > '+K.limits.output+') throw Error("Output limit");',
+      '    output.push(text);',
+      '  }',''
+    ];
+    let depth=1;
+    const emit=s=>js.push('  '.repeat(depth)+s);
+    // ELSE and ENDIF each terminate one arm. Only the reached terminator costs a step.
+    ir.code.forEach(([op,key,value],pc)=>{
+      const name='data.'+key;
+      const sourceLine=locations[pc].line;
+      emit('tick(); // '+op+' · L'+sourceLine);
+      switch (op) {
+        case 'SET': emit(name+' = '+literal(value)+';'); break;
+        case 'ADD':
+          emit(name+' += '+literal(value)+';');
+          emit('if (!Number.isSafeInteger('+name+')) throw Error("Integer overflow");');
+          break;
+        case 'PRINT': emit('print('+name+');'); break;
+        case 'IF': emit('if ('+name+' === '+literal(value)+') {'); depth++; break;
+        case 'ELSE': depth--; emit('} else {'); depth++; break;
+        case 'LOOP': emit('for (let i'+pc+' = 0; i'+pc+' < '+value+'; i'+pc+'++) {'); depth++; break;
+        case 'ENDLOOP': case 'ENDIF': depth--; emit('}'); break;
+      }
+    });
+    emit('return output;');
+    js.push('}','');
+    return js.join('\n');
+  }
+  function javascript(source) {
+    return translate(source)+'for (const line of kubix()) console.log(line);\n';
+  }
+  function html(source,{title='KUBIX',language='EN',page=false}={}) {
+    const code=translate(source);
+    const lang=({RU:'ru',UA:'uk',EN:'en'})[language]||'en';
+    const run=({ru:'Запустить ещё раз',uk:'Запустити ще раз',en:'Run again'})[lang];
+    const empty=({ru:'Готово',uk:'Готово',en:'Done'})[lang];
+    const name=String(title).trim().slice(0,90)||'KUBIX';
+    const safe=name.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const app=[
+      '<!doctype html>','<html lang="'+lang+'"><head><meta charset="utf-8">',
+      '<meta name="viewport" content="width=device-width,initial-scale=1">',
+      '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; script-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">',
+      '<title>'+safe+'</title><style>',
+      '*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101215;color:#eee;font:16px/1.6 system-ui,sans-serif;padding:5vw}',
+      'main{width:min(100%,820px);overflow-wrap:anywhere}small{font:bold 12px monospace;letter-spacing:2px;color:#d9f94a}h1{font-size:clamp(30px,6vw,76px);line-height:1.1;letter-spacing:-.04em;margin:24px 0}',
+      'pre{padding:22px;background:#1a1f24;border:1px solid #313a40;border-radius:12px;color:#d9f94a;font:18px/1.6 monospace;white-space:pre-wrap;max-height:50vh;overflow:auto}',
+      'button{display:block;padding:12px 20px;border:0;border-radius:8px;background:#d9f94a;font:bold 15px system-ui;color:#141914;cursor:pointer}p{font-size:clamp(18px,2vw,26px);white-space:pre-wrap;color:#bfc9d1}',
+      page?'body{background:radial-gradient(circle at 95% 5%,#2b391c,transparent 48%),#101215}h1{max-width:18ch}p{max-width:58ch}':'',
+      '</style></head><body><main><small>◆ KUBIX</small><h1 id="title">'+safe+'</h1>',
+      page?'<p id="out"></p>':'<pre id="out" aria-live="polite"></pre><button id="go">'+run+'</button>',
+      '</main><script>',code,
+      'function run() {',
+      '  const out = document.getElementById("out");',
+      '  try {',
+      '    const rows = kubix();',
+      page?'    if (rows.length) document.getElementById("title").textContent = rows.shift();':'',
+      '    out.textContent = rows.join("\\n") || '+literal(page?'':empty)+';',
+      '  } catch (error) { out.textContent = error.message; }',
+      '}',
+      page?'':'document.getElementById("go").onclick = run;',
+      'run();','</scr'+'ipt></body></html>'
+    ];
+    return app.join('\n');
+  }
+  function estimate(blocks,rate,deploy,monthly) {
+    const cents=n=>Math.round(Number(n)*100);
+    if (!Number.isSafeInteger(blocks)||blocks<0||blocks>K.limits.blocks ||
+        [rate,deploy,monthly].some(n=>!/^(\d{1,7})(\.\d{1,2})?$/.test(String(n)))) return null;
+    const code=blocks*cents(rate);
+    return {code,deploy:cents(deploy),monthly:cents(monthly),first:code+cents(deploy)+cents(monthly)};
+  }
+  const api=Object.freeze({javascript,html,estimate});
+  if (typeof module!=='undefined') module.exports=api;
+  else root.KUBIXCompiler=api;
+})(globalThis);
+
 'use strict';
 const LABELS = {
   RU: {
+    buildTitle:"Сборка проекта",
+    appTitle:"Название",
+    type:"Формат HTML",
+    app:"Программа",
+    page:"Сайт",
+    webHint:"Первый PRINT станет заголовком, остальные — текстом страницы.",
+    estimate:"Расчёт в USD",
+    estimateHint:"Укажи свои цены. Это расчёт без публикации и оплаты.",
+    rate:"Цена за блок",
+    deploy:"Публикация",
+    month:"Хостинг в месяц",
+    subtotal:"Стоимость кода",
+    total:"Всего за первый месяц",
+    preview:"Просмотр",
     load:'Открыть', save:'Сохранить проект', blocks:'Блоки', hint:'Перетащи блок или нажми на него',
     easyInfo:'Циклы и условия добавляются сразу с концом. Добавь действие между ними.',
     new:'Новая программа', examples:'Открыть пример', undo:'Отменить', redo:'Повторить',
@@ -957,7 +1278,11 @@ const LABELS = {
     source:'Код', export:'Скачать код .kbx', termHint:'Команды работают с этой программой',
     clear:'Очистить', expand:'Развернуть консоль', collapse:'К редактору', close:'Закрыть',
     command:'Выполнить команду', input:'Команда или help', license:'Лицензия KUBIX',
-    names:['Примеры','Сложение','Счётчик','Функция','Приветствие'], custom:'Моя программа',
+    names:['Примеры','Сложение','Счётчик','Функция','Приветствие','Развилка','Мой сайт'],
+    paired:'CMD подключён',offline:'Нет связи с CMD',waiting:'CMD ждёт исправления',conflict:'Обе копии изменены. Сохрани файл и открой Studio заново.',
+    drag:'Перетащи блок на схему', build:'Собрать', swap:'Поменять местами',yes:'Да',no:'Нет',frozen:'Показана последняя рабочая схема',add:'Добавить блок',
+    smaller:'Уменьшить',larger:'Увеличить',fit:'Подогнать схему',link:'Перейти к строке',
+    custom:'Моя программа',
     groups:['Данные','Условия','Циклы','Функции'], ready:'Готово к запуску', steps:'Шагов',
     up:'Выше', down:'Ниже', remove:'Удалить', variable:'Имя переменной', fn:'Имя функции',
     value:'Число или текст в кавычках', count:'Повторения от 1 до 100', max:'Предел 256 блоков',
@@ -976,6 +1301,20 @@ const LABELS = {
       'Достигнут лимит вложенности','Изменился тип переменной в цикле','Слишком много команд после вызова функций']
   },
   UA: {
+    buildTitle:"Збірка проєкту",
+    appTitle:"Назва",
+    type:"Формат HTML",
+    app:"Програма",
+    page:"Сайт",
+    webHint:"Перший PRINT стане заголовком, решта — текстом сторінки.",
+    estimate:"Розрахунок у USD",
+    estimateHint:"Вкажи свої ціни. Це розрахунок без публікації й оплати.",
+    rate:"Ціна за блок",
+    deploy:"Публікація",
+    month:"Хостинг на місяць",
+    subtotal:"Вартість коду",
+    total:"Разом за перший місяць",
+    preview:"Перегляд",
     load:'Відкрити', save:'Зберегти проєкт', blocks:'Блоки', hint:'Перетягни блок або натисни на нього',
     easyInfo:'Цикли й умови додаються одразу з кінцем. Додай дію між ними.',
     new:'Нова програма', examples:'Відкрити приклад', undo:'Скасувати', redo:'Повторити',
@@ -983,7 +1322,11 @@ const LABELS = {
     source:'Код', export:'Завантажити код .kbx', termHint:'Команди працюють із цією програмою',
     clear:'Очистити', expand:'Розгорнути консоль', collapse:'До редактора', close:'Закрити',
     command:'Виконати команду', input:'Команда або help', license:'Ліцензія KUBIX',
-    names:['Приклади','Додавання','Лічильник','Функція','Привітання'], custom:'Моя програма',
+    names:['Приклади','Додавання','Лічильник','Функція','Привітання','Розгалуження','Мій сайт'],
+    paired:'CMD підключено',offline:'Немає зв’язку з CMD',waiting:'CMD чекає виправлення',conflict:'Змінено обидві копії. Збережи файл і відкрий Studio знову.',
+    drag:'Перетягни блок на схему', build:'Зібрати', swap:'Поміняти місцями',yes:'Так',no:'Ні',frozen:'Показано останню робочу схему',add:'Додати блок',
+    smaller:'Зменшити',larger:'Збільшити',fit:'Вмістити схему',link:'Перейти до рядка',
+    custom:'Моя програма',
     groups:['Дані','Умови','Цикли','Функції'], ready:'Готово до запуску', steps:'Кроків',
     up:'Вище', down:'Нижче', remove:'Видалити', variable:'Ім’я змінної', fn:'Ім’я функції',
     value:'Число або текст у лапках', count:'Повторення від 1 до 100', max:'Межа 256 блоків',
@@ -1001,6 +1344,20 @@ const LABELS = {
       'Вичерпано ліміт вкладеності','Тип змінної змінився в циклі','Забагато команд після виклику функцій']
   },
   EN: {
+    buildTitle:"Build project",
+    appTitle:"Title",
+    type:"HTML format",
+    app:"App",
+    page:"Website",
+    webHint:"The first PRINT becomes the headline. The rest form the page body.",
+    estimate:"Estimate in USD",
+    estimateHint:"Set your own rates. This estimate does not publish or charge anything.",
+    rate:"Price per block",
+    deploy:"Deployment",
+    month:"Monthly hosting",
+    subtotal:"Code cost",
+    total:"First month total",
+    preview:"Preview",
     load:'Open', save:'Save project', blocks:'Blocks', hint:'Drag a block or click to add it',
     easyInfo:'Loops and conditions come with their closing blocks. Place an action between them.',
     new:'New program', examples:'Open example', undo:'Undo', redo:'Redo', reset:'Reset execution',
@@ -1008,7 +1365,11 @@ const LABELS = {
     termHint:'Commands use the current program', clear:'Clear', expand:'Expand console',
     collapse:'Back to editor', close:'Close', command:'Execute command',
     input:'Command or help', license:'KUBIX License',
-    names:['Examples','Addition','Counter','Function','Greeting'], custom:'My program',
+    names:['Examples','Addition','Counter','Function','Greeting','Branching','My website'],
+    paired:'CMD connected',offline:'CMD offline',waiting:'CMD waiting for a fix',conflict:'Both drafts changed. Save your file and reopen Studio.',
+    drag:'Drag a block onto the diagram', build:'Build', swap:'Swap sides',yes:'Yes',no:'No',frozen:'Showing the last valid diagram',add:'Add block',
+    smaller:'Zoom out',larger:'Zoom in',fit:'Fit diagram',link:'Go to line',
+    custom:'My program',
     groups:['Data','Conditions','Loops','Functions'], ready:'Ready to run', steps:'Steps',
     up:'Move up', down:'Move down', remove:'Remove', variable:'Variable name', fn:'Function name',
     value:'Integer or double-quoted text', count:'Repeat count 1–100', max:'Maximum 256 blocks',
@@ -1023,6 +1384,595 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
   'Execution step limit','Integer overflow','Output limit','Unknown function','Missing name',
   'Unexpected argument','Invalid quoted text','Expected START','Expected END','Expected 2..256',
   'Invalid FUNC declaration','Missing ENDFUNC','Nesting limit','LOOP changes','Expanded block limit'];
+
+// Source order is kept for keyboard navigation. Geometry follows the nested branches.
+// Only call with the source blocks from a successfully checked KUBIX program.
+(function (root) {
+  'use strict';
+  const width = 208, gap = 28, laneGap = 52;
+  function layout(blocks) {
+    const nodes = [], edges = [], choices = [];
+    let cursor = 0;
+    const leaf = i => {
+      const op = blocks[i].op;
+      const boundary = op === 'START' || op === 'END';
+      return {i, width: boundary ? 112 : width, height: boundary ? 34 : op.startsWith('END') ? 34 : 46};
+    };
+    function sequence(stops) {
+      const items = [];
+      while (cursor < blocks.length && !stops.includes(blocks[cursor].op)) {
+        const index = cursor++, op = blocks[index].op;
+        const item = leaf(index);
+        if (op === 'IF') {
+          const yes = sequence(['ELSE','ENDIF']);
+          const alt = blocks[cursor].op === 'ELSE' ? cursor++ : null;
+          const no = sequence(['ENDIF']);
+          const end = cursor++;
+          item.fork = {yes, no, alt, end};
+          item.width = yes.width + laneGap + no.width;
+          item.height += 60 + Math.max(yes.height,no.height) + 36 + leaf(end).height;
+        } else if (op === 'LOOP' || op === 'FUNC') {
+          const body = sequence(['END' + op]);
+          const end = cursor++;
+          item.wrap = {body, end, loop: op === 'LOOP'};
+          item.width = body.width + (item.wrap.loop ? 76 : 0);
+          item.height += (body.height ? body.height + gap : 0) + gap + leaf(end).height;
+        }
+        items.push(item);
+      }
+      return {items, width: Math.max(width,...items.map(i=>i.width)),
+        height: items.reduce((sum,item)=>sum+item.height,0) + Math.max(0, items.length-1)*gap};
+    }
+    function put(i,x,y) {
+      const n = {...leaf(i), x, y};
+      nodes[i] = n;
+      return n;
+    }
+    function connect(start,end,kind='next',side) {
+      edges.push({start, end, kind, side});
+    }
+    function place(seq,x,y,prev) {
+      for (const item of seq.items) {
+        const n = put(item.i,x,y);
+        if (prev) connect(prev,n);
+        prev = n;
+        if (item.fork) {
+          const {yes,no,alt,end} = item.fork;
+          const join = put(end, x, y + item.height - leaf(end).height);
+          const choice = (branch,cx,kind,i) => {
+            const top = y+n.height;
+            const badge = {x:cx, y:top+22, width:i===null ? 48 : 98, height:22, kind, i, at:kind==='yes'?item.i+1:(alt===null?end:alt+1)};
+            if (i !== null) nodes[i] = badge;
+            else choices.push(badge);
+            connect(n,badge,kind);
+            const bottom = place(branch,cx,top+60,badge);
+            connect(bottom,join,kind);
+          };
+          choice(yes,x-(no.width+laneGap)/2,'yes',null);
+          choice(no,x+(yes.width+laneGap)/2,'no',alt);
+          prev = join;
+        } else if (item.wrap) {
+          const {body,end,loop} = item.wrap;
+          const last = place(body,x,y+n.height+gap,n);
+          const close = put(end,x,y+item.height-leaf(end).height);
+          connect(last,close);
+          if (loop) connect(close,n,'repeat',x+item.width/2-8);
+          prev = close;
+        }
+        y += item.height + gap;
+      }
+      return prev;
+    }
+    // Definitions are separate columns. A CALL runs its body, declarations never fall through.
+    const parsed = sequence([]);
+    const defs = parsed.items.filter(i=>i.wrap && !i.wrap.loop);
+    const main = parsed.items.filter(i=>!defs.includes(i));
+    const columns = [main,...defs.map(i=>[i])];
+    let x = 20, height = 0;
+    for (const items of columns) {
+      const size = Math.max(width,...items.map(i=>i.width));
+      const h = items.reduce((sum,i)=>sum+i.height+gap,0)-gap;
+      place({items},x+size/2,18);
+      height = Math.max(height,h);
+      x += size + laneGap;
+    }
+    return {nodes,edges,choices,width:x-laneGap+20,height:height+36};
+  }
+  if (typeof module !== 'undefined') module.exports = layout;
+  else root.KUBIXLayout = layout;
+})(globalThis);
+
+// Compute an edit first. Only the checked result can replace the current program.
+(function(root) {
+  'use strict';
+  const K = typeof module!=='undefined' ? require('../core') : root.KUBIX;
+  const open = ['IF','LOOP','FUNC'];
+  const closes = ['ENDIF','ENDLOOP','ENDFUNC'];
+  function span(blocks,i) {
+    if (!open.includes(blocks[i].op)) return i;
+    let level = 0;
+    for (let j=i;j<blocks.length;j++) {
+      const op = blocks[j].op;
+      if (open.includes(op)) level++;
+      if (closes.includes(op) && --level===0) return j;
+    }
+    throw Error('Block order');
+  }
+  function defaults(blocks,op,at) {
+    // Track visible, initialized names. A name local to an arm may disappear at its join.
+    const frames = [new Map()];
+    for (const b of blocks.slice(0,at)) {
+      if (open.includes(b.op)) frames.push(b.op==='FUNC' ? new Map() : new Map(frames.at(-1)));
+      if (closes.includes(b.op)) frames.pop();
+      if (b.op==='ELSE') frames[frames.length-1] = new Map(frames.at(-2));
+      if (b.op==='SET') frames.at(-1).set(b.key,b.value);
+    }
+    const names = frames.at(-1);
+    const fresh = base=>{
+      let key=base, i=1;
+      while (blocks.some(b=>b.key===key)) key=base+(++i);
+      return key;
+    };
+    const latest = [...names].reverse().find(([,v])=>op!=='ADD'||typeof v==='number');
+    const [key,value] = latest || [fresh('x'),0];
+    const preset = latest ? [] : ['SET '+key+' 0'];
+    const fn = blocks.find(b=>b.op==='FUNC');
+    switch (op) {
+      case 'SET': return ['SET '+fresh('x')+' 10'];
+      case 'ADD': return [...preset,'ADD '+key+' 1'];
+      case 'PRINT': return [...preset,'PRINT '+key];
+      case 'IF': return [...preset,'IF '+key+' '+JSON.stringify(value),'ELSE','ENDIF'];
+      case 'LOOP': return ['LOOP 3','ENDLOOP'];
+      case 'FUNC': return ['FUNC '+fresh('inc'),'ENDFUNC'];
+      case 'CALL': return fn ? ['CALL '+fn.key] : ['FUNC inc','ENDFUNC','CALL inc'];
+      default: throw Error('Unknown command');
+    }
+  }
+  function edit(draft,program,action,at,addElse=false) {
+    const {blocks,lines} = program;
+    const rows = draft.split('\n');
+    at = Math.min(blocks.length-1,Math.max(1,at));
+    let offset = lines[at]-1;
+    let items, focus, note;
+    const depth = blocks.slice(0,at).reduce((d,b)=>d+Number(open.includes(b.op))-Number(closes.includes(b.op)),0);
+    const indent = '  '.repeat(depth);
+    if (action.op) {
+      const data = defaults(blocks,action.op,at);
+      focus = data.findIndex(s=>s.split(' ')[0]===action.op);
+      items = data.map(s=>indent+s);
+      note = data.join('\n');
+    } else {
+      const first = action.from;
+      if (!Number.isInteger(first) || first<1 || first>=blocks.length-1 ||
+          closes.includes(blocks[first].op) || blocks[first].op==='ELSE') throw Error('Block order');
+      const last = span(blocks,first);
+      const start = lines[first]-1, end = lines[last];
+      if (!action.remove && at>=first && at<=last+1) return null;
+      const moved = rows.splice(start,end-start);
+      if (action.remove) {
+        const text = rows.join('\n');
+        K.compileText(text);
+        return {text,line:Math.min(start+1,rows.length),note:'remove '+(start+1)+(end>start+1?'…'+end:'')};
+      }
+      if (offset>=end) offset -= moved.length;
+      const old = moved[0].match(/^\s*/)[0];
+      items = moved.map(row=>row.trim() ? indent+(row.startsWith(old)?row.slice(old.length):row.trimStart()) : '');
+      focus = 0;
+      note = K.formatBlock(blocks[first]);
+    }
+    if (addElse) {
+      items.unshift(indent.slice(2)+'ELSE');
+      note = 'ELSE\n'+note;
+      focus++;
+    }
+    // Keep blank lines and comments outside the edited span byte-for-byte.
+    const text = rows.slice(0,offset).concat(items,rows.slice(offset)).join('\n');
+    K.compileText(text);
+    return {text,line:offset+1+focus,note};
+  }
+  if (typeof module!=='undefined') module.exports = edit;
+  else root.KUBIXEdit = edit;
+})(globalThis);
+
+'use strict';
+// The diagram is a projection of the editor draft. Never run a cached graph.
+function createFlow({$,elem,group,setTip,apply,report,echo}) {
+  const editor = $('editor'), map = $('map'), port = $('flowPort');
+  const labels = () => LABELS[$('lang').value];
+  let draft = '', program, issue, layout, selected = 0, zoom, editing;
+  const inSplit = () => !map.closest('[hidden]');
+  const lines = () => draft.split('\n');
+  const number = i => String(i).padStart(2,'0');
+  const scrollCode = () => {
+    $('lineNos').scrollTop = $('ink').scrollTop = editor.scrollTop;
+    $('ink').scrollLeft = editor.scrollLeft;
+  };
+  function mark(line, follow = false) {
+    selected = line;
+    $('deleteBlock').disabled = Boolean(issue) || !movable(program?.blocks[program.lines.indexOf(line)]?.op);
+    $('lineLabel').textContent = line ? labels().line+' '+line : '';
+    const node = map.querySelector('[data-line="'+line+'"]');
+    for (const el of [map,$('ink')]) el.querySelector('.linked')?.classList.remove('linked');
+    $('ink').children[line-1]?.classList.add('linked');
+    if (node && !issue) {
+      node.classList.add('linked');
+      if (follow) {
+        const bounds = port.getBoundingClientRect(), box = node.getBoundingClientRect();
+        if (box.top < bounds.top || box.bottom > bounds.bottom)
+          port.scrollTop += (box.bottom+box.top-bounds.bottom-bounds.top)/2;
+        if (box.left < bounds.left || box.right > bounds.right)
+          port.scrollLeft += (box.left+box.right-bounds.left-bounds.right)/2;
+      }
+    }
+  }
+  function caret() {
+    if (inSplit()) mark(editor.value.slice(0,editor.selectionStart).split('\n').length,true);
+  }
+  function reveal(line, focus) {
+    const rows = lines();
+    const start = rows.slice(0,line-1).reduce((n,row)=>n+row.length+1,0);
+    if (focus) {
+      editor.focus({preventScroll:true});
+      editor.setSelectionRange(start,start+rows[line-1].length);
+    }
+    const top = (line-1)*26;
+    if (top < editor.scrollTop || top + 26 > editor.scrollTop+editor.clientHeight) {
+      editor.scrollTop = Math.max(0,top-78);
+    }
+    mark(line,true);
+    scrollCode();
+  }
+  function ink() {
+    const rows = lines(), fragment = document.createDocumentFragment();
+    const color = rows.length <= 2000;
+    $('codePad').classList.toggle('painted',color);
+    if (color) rows.forEach((row,index)=>{
+      const line = elem('div');
+      const m = /^(\s*)([A-Za-z]+)(.*)$/.exec(row);
+      if (row.trim().startsWith('#')) {
+        line.className = 'comment';
+        line.textContent = row;
+      } else if (m) {
+        line.dataset.group = group(m[2].toUpperCase());
+        line.append(m[1],elem('b','',m[2]));
+        const rest = /^(.*?)(-?\d+|".*")$/.exec(m[3]);
+        if (rest && /\s$/.test(rest[1])) line.append(rest[1],elem('span','literal',rest[2]));
+        else line.append(m[3]);
+      } else line.textContent = row;
+      if (index+1 === issue?.line) line.classList.add('bad');
+      fragment.append(line);
+    });
+    $('ink').replaceChildren(fragment);
+    scrollCode();
+  }
+  function scale(value) {
+    if (!layout || !port.clientWidth || !port.clientHeight) return;
+    zoom = value;
+    const size = $('flowSize');
+    const auto = Math.max(0.68,Math.min(1.22,port.clientWidth/layout.width,port.clientHeight/layout.height));
+    const factor = zoom ?? Math.round(auto*100)/100;
+    size.style.width = layout.width*factor+'px';
+    size.style.height = layout.height*factor+'px';
+    map.style.transform = 'scale('+factor+')';
+    $('fit').textContent = Math.round(factor*100)+'%';
+    $('smaller').disabled = factor <= .45;
+    $('larger').disabled = factor >= 2;
+  }
+  $('fit').onclick = () => {scale(null); mark(selected,true);};
+  for (const [id,step] of [['smaller',-.1],['larger',.1]]) $(id).onclick = () => {
+    scale(Math.max(.45, Math.min(2, parseInt($('fit').textContent,10)/100 + step)));
+    mark(selected,true);
+  };
+  new ResizeObserver(()=>scale(zoom)).observe(port);
+  const svg = (name, attributes) => {
+    const part = document.createElementNS('http://www.w3.org/2000/svg',name);
+    for (const [key,value] of Object.entries(attributes)) part.setAttribute(key,value);
+    return part;
+  };
+  function wires() {
+    const image = svg('svg',{width:layout.width,height:layout.height,'aria-hidden':'true'});
+    for (const {start:a,end:b,kind,side} of layout.edges) {
+      const g = svg('g',{'class':kind});
+      let d, head;
+      if (kind === 'repeat') {
+        const x = a.x+a.width/2, y = a.y+a.height/2, stop = b.y+b.height/2;
+        d = 'M'+x+' '+y+' H'+(side-12)+' q12 0 12 -12 V'+(stop+12)+' q0 -12 -12 -12 H'+x;
+        head = 'M'+x+' '+stop+' l7 -4 v8 z';
+      } else {
+        const y = a.y+a.height, mid = (y+b.y)/2;
+        d = 'M'+a.x+' '+y+' C'+a.x+' '+mid+' '+b.x+' '+mid+' '+b.x+' '+b.y;
+        head = 'M'+b.x+' '+b.y+' l-4 -7 h8 z';
+      }
+      g.append(svg('path',{d,stroke:'currentColor','stroke-width':1.7,fill:'none'}),
+        svg('path',{d:head,fill:'currentColor'}));
+      image.append(g);
+    }
+    return image;
+  }
+  function position(el,n) {
+    Object.assign(el.style,{left:(n.x-n.width/2)+'px',top:n.y+'px',width:n.width+'px',height:n.height+'px'});
+    return el;
+  }
+  function editField(b,key,line,card) {
+    const input = elem('input',key);
+    input.value = key==='key' ? b.key : JSON.stringify(b.value);
+    input.maxLength = key==='key' ? 32 : 6146;
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    const t = labels();
+    setTip(input, key === 'key' ? (['FUNC','CALL'].includes(b.op) ? t.fn : t.variable)
+      : b.op==='LOOP' ? t.count : t.value);
+    let original;
+    input.onfocus = () => {
+      original = draft;
+      reveal(line,false);
+    };
+    input.onchange = () => { if (!issue && original!==draft) echo(lines()[line-1].trim()); };
+    input.onkeydown = e => {
+      if (e.key==='Escape') {
+        e.stopPropagation();
+        if (draft!==original) apply(original,false,line);
+        else input.blur();
+      }
+      if (e.key==='Enter') input.blur();
+    };
+    input.oninput = () => {
+      const rows = lines(), prev = rows[line-1];
+      const name = card.querySelector('.key')?.value;
+      const value = card.querySelector('.value')?.value;
+      // One input edits one operand, never another statement or argument.
+      if (key==='key' && /\s/.test(name)) {
+        input.value = name.replace(/\s/g,'');
+        input.dispatchEvent(new Event('input'));
+        return;
+      }
+      const parts = [b.op,name,value].filter(x=>x!==undefined);
+      rows[line-1] = prev.match(/^\s*/)[0]+parts.join(' ');
+      editing = input;
+      try {
+        const next = rows.join('\n');
+        if (next.length > KUBIX.limits.input) {
+          report(t.size,true);
+          input.value = input.dataset.last;
+          return;
+        }
+        input.dataset.last = input.value;
+        apply(next,draft===original,line);
+      } finally { editing = null; }
+    };
+    input.dataset.last = input.value;
+    card.append(input);
+  }
+  function draw() {
+    layout = KUBIXLayout(program.blocks);
+    map.style.width = layout.width+'px';
+    map.style.height = layout.height+'px';
+    const fragment = document.createDocumentFragment();
+    fragment.append(wires());
+    const t = labels();
+    for (const n of layout.choices) {
+      const badge = position(elem('span','choice '+n.kind,t[n.kind]),n);
+      badge.dataset.at = n.at;
+      fragment.append(badge);
+    }
+    layout.nodes.forEach(n=>{
+      const block = program.blocks[n.i], line = program.lines[n.i], op = block.op;
+      const node = position(elem('div',n.kind ? 'choice '+n.kind : 'node'),n);
+      node.dataset.op = op;
+      if (movable(op)) drag(node,{from:n.i});
+      if (n.kind) node.dataset.at = n.at;
+      node.dataset.line = line;
+      node.dataset.group = group(op);
+      const link = elem('button','jump');
+      link.append(elem('small','',number(line)),elem('strong','',n.kind ? t[n.kind]+' · '+op : op));
+      setTip(link,t.link+' '+line+' · '+t.labels[KUBIX.commands.indexOf(op)]);
+      link.onclick = () => reveal(line,true);
+      node.append(link);
+      if (block.key !== undefined) editField(block,'key',line,node);
+      if (block.value !== undefined) {
+        if (block.key) node.append(elem('span','operator',op==='IF'?'=':op==='ADD'?'+':'←'));
+        editField(block,'value',line,node);
+      }
+      fragment.append(node);
+    });
+    map.replaceChildren(fragment);
+    scale(zoom);
+  }
+  function update(source,checked,problem) {
+    const changed = draft!==source;
+    draft = source;
+    issue = problem;
+    $('graphNote').hidden = !issue;
+    $('flow').classList.toggle('paused',Boolean(issue));
+    parts();
+    editor.setAttribute('aria-invalid',Boolean(issue));
+    if (checked) {
+      program = checked;
+      if (!editing) draw();
+      $('blockCount').textContent = checked.blocks.length;
+    }
+    map.querySelectorAll('button,input').forEach(el=>{el.disabled = Boolean(issue) && el!==editing;});
+    ink();
+    mark(changed && !editing ? 0 : selected);
+  }
+  let dragging = null, target;
+  const movable = op=>['SET','ADD','PRINT','IF','LOOP','FUNC','CALL'].includes(op);
+  function clearDrop() {
+    target?.classList.remove('drop','after');
+    target = null;
+  }
+  function drag(el,data) {
+    el.draggable = true;
+    el.ondragstart = e=>{
+      if (issue || e.target.tagName==='INPUT') { e.preventDefault(); return; }
+      dragging = data;
+      e.dataTransfer.setData('text/plain',data.op || KUBIX.formatBlock(program.blocks[data.from]));
+      e.dataTransfer.effectAllowed = data.op ? 'copy' : 'move';
+      $('flow').classList.add('dragging');
+    };
+    el.ondragend = finish;
+  }
+  function finish() {
+    dragging = null;
+    clearDrop();
+    $('flow').classList.remove('dragging');
+  }
+  function perform(action,at,addElse=false) {
+    if (issue || !program) return;
+    try {
+      const edit = KUBIXEdit(draft,program,action,at,addElse);
+      if (edit) apply(edit.text,true,edit.line,edit.note);
+    } catch (e) { report(e); }
+  }
+  function parts() {
+    const t = labels(), palette = $('parts');
+    if (palette.lang !== $('lang').value) {
+      palette.lang = $('lang').value;
+      palette.replaceChildren();
+      for (const op of ['SET','ADD','PRINT','IF','LOOP','FUNC','CALL']) {
+        const item = elem('button','part',op);
+        item.dataset.group = group(op);
+        item.dataset.op = op;
+        setTip(item,t.labels[KUBIX.commands.indexOf(op)]+' · '+t.drag);
+        drag(item,{op});
+        item.onclick = () => {
+          const index = program.lines.indexOf(selected);
+          perform({op},index<0?program.blocks.length-1:index+1);
+        };
+        palette.append(item);
+      }
+    }
+    for (const item of palette.children) item.disabled = Boolean(issue);
+  }
+  function locate(e) {
+    const block = e.target.closest('[data-line],.choice');
+    const dest = block || (e.target.closest('#codePad') ? $('codePad') : port);
+    let at = program.blocks.length-1, addElse = false, after = false;
+    if (block?.classList.contains('choice')) {
+      at = Number(block.dataset.at);
+      addElse = block.classList.contains('no') && !block.dataset.line;
+    } else if (block) {
+      const i = program.lines.indexOf(Number(block.dataset.line));
+      const box = block.getBoundingClientRect();
+      after = block.dataset.op==='START' || (block.dataset.op!=='END' && e.clientY >= box.y+box.height*.45);
+      at = i + Number(after);
+    } else if (dest === $('codePad')) {
+      const line = 1+Math.floor((e.clientY-editor.getBoundingClientRect().top+editor.scrollTop)/26);
+      const i = program.lines.findIndex(n=>n>=line);
+      if (i>=0) at = i;
+    }
+    return {dest,at,after,addElse};
+  }
+  for (const area of [port,$('codePad'),$('deleteBlock')]) {
+    area.addEventListener('dragover',e=>{
+      if (!dragging || (area===$('deleteBlock') && dragging.op)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = dragging.op ? 'copy' : 'move';
+      const {dest,after} = locate(e);
+      clearDrop();
+      target = area===$('deleteBlock') ? area : dest;
+      target.classList.add('drop');
+      target.classList.toggle('after',after);
+    });
+    area.addEventListener('dragleave',e=>{ if (!area.contains(e.relatedTarget)) clearDrop(); });
+    area.addEventListener('drop',e=>{
+      if (!dragging) return;
+      e.preventDefault();
+      const data = dragging, {at,addElse} = locate(e);
+      finish();
+      if (area===$('deleteBlock')) {
+        if (!data.op) perform({...data,remove:true},at);
+      } else perform(data,at,addElse);
+    });
+  }
+  $('deleteBlock').onclick = ()=>{
+    const i = program?.lines.indexOf(selected);
+    if (movable(program?.blocks[i]?.op)) perform({from:i,remove:true},i);
+  };
+  for (const ev of ['keyup','click','select','input']) editor.addEventListener(ev,caret);
+  editor.addEventListener('scroll',scrollCode);
+  return {update,reveal,mark,caret};
+}
+
+'use strict';
+// File downloads never contact a server. Only the CLI-served copy opts into local pairing.
+function pairStudio({read,receive,status,valid}) {
+  if (document.body.dataset.paired!=='true') return;
+  const headers = {'X-KUBIX':'studio','Content-Type':'application/json'};
+  let base = read(), rev, conflict = false;
+  async function sync() {
+    try {
+      if (conflict) return;
+      const local = read();
+      const dirty = local !== base;
+      if (dirty && !valid()) {status('waiting');return;}
+      const push = dirty && rev !== undefined;
+      const response = await fetch('state', {headers,cache:'no-store',signal:AbortSignal.timeout(4000),
+        ...(push?{method:'POST',body:JSON.stringify({rev,text:local})}:{})});
+      if (response.status===409) {conflict=true;status('conflict');return;}
+      if (!response.ok) throw Error();
+      const state = await response.json();
+      if (push) base = local;
+      else if (state.rev!==rev && state.text!==base) {
+        if (read()!==base && state.text!==read()) {conflict=true;status('conflict');return;}
+        receive(state.text);
+        base = state.text;
+      }
+      rev=state.rev;
+      status('paired');
+    } catch {status('offline');}
+    finally {if (!conflict) setTimeout(sync,350);}
+  }
+  sync();
+}
+
+'use strict';
+function setupBuild({$,download,get}) {
+  const compiler=KUBIXCompiler;
+  let app,js,units;
+  const amount=cents=>'$'+(cents/100).toFixed(2);
+  function estimate() {
+    const fields=['rate','deploy','month'].map($);
+    const entered=fields.some(f=>f.value) && fields.every(f=>f.validity.valid);
+    const cost=entered && compiler.estimate(units,...fields.map(f=>f.value||0));
+    $('subtotal').textContent=cost?amount(cost.code):'—';
+    $('total').textContent=cost?amount(cost.first):'—';
+  }
+  function render() {
+    const {draft,lang}=get();
+    const page=$('kind').value==='page';
+    $('webHint').hidden=!page;
+    app=compiler.html(draft,{title:$('appName').value,language:lang,page});
+    $('web').srcdoc=app;
+  }
+  function preview(website) {
+    $('web').hidden=!website;
+    $('jsPreview').hidden=website;
+    $('seeWeb').setAttribute('aria-pressed',website);
+    $('seeJs').setAttribute('aria-pressed',!website);
+  }
+  $('buildApp').onclick=()=>{
+    const {draft,program,website}=get();
+    if (!program) return;
+    units=program.blocks.length-2; // START and END are inserted automatically.
+    $('units').textContent=units;
+    if (website) $('kind').value='page';
+    js=compiler.javascript(draft);
+    $('jsPreview').textContent=js;
+    render();
+    preview(true);
+    estimate();
+    $('builder').showModal();
+  };
+  for (const id of ['rate','deploy','month']) $(id).oninput=estimate;
+  $('appName').oninput=render;
+  $('kind').onchange=render;
+  $('seeWeb').onclick=()=>preview(true);
+  $('seeJs').onclick=()=>preview(false);
+  $('dismiss').onclick=()=>$('builder').close();
+  $('downloadWeb').onclick=()=>download('index.html',app);
+  $('downloadJs').onclick=()=>download('program.js',js);
+}
 
 'use strict';
 (() => {
@@ -1041,13 +1991,15 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     e.setAttribute('aria-label', label);
   };
   const languages = LABELS;
-  let t = languages.RU, mode = 'PRO', example = 1, program, issue, target = null;
+  let t = languages.RU, mode = 'SPLIT', example = 5, program, issue, target = null;
   const demos = [
     'START\nEND',
     'START\nSET x 10\nADD x 5\nPRINT x\nEND',
     KUBIXConsole.DEMO,
     'START\nFUNC inc\nADD n 1\nENDFUNC\nSET n 0\nCALL inc\nCALL inc\nPRINT n\nEND',
-    'START\nSET msg "Hello, KUBIX!"\nPRINT msg\nEND'
+    'START\nSET msg "Hello, KUBIX!"\nPRINT msg\nEND',
+    'START\nSET x 10\nIF x 10\n  ADD x 5\nELSE\n  ADD x 1\nENDIF\nPRINT x\nEND',
+    'START\nSET title "Hello, KUBIX!"\nPRINT title\nSET text "My first website, built with blocks."\nPRINT text\nEND'
   ];
   const groups = [
     ['SET','ADD','PRINT'], ['IF','ELSE','ENDIF'], ['LOOP','ENDLOOP'], ['FUNC','ENDFUNC','CALL']
@@ -1060,10 +2012,23 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
   const hasValue = op => ['SET','ADD','IF','LOOP'].includes(op);
   const lang = () => $('lang').value;
   const terminal = KUBIXConsole.create({license: KUBIX_LICENSE, browser: true});
-  let draft = demos[1], blocks = K.parse(draft), undo = [], redo = [];
+  let draft = demos[example], blocks = K.parse(draft), undo = [], redo = [];
   let dragged = null, inputHistory = [], historyIndex = 0, scrollTo = null;
   const compact = () => window.matchMedia('(max-width: 900px)').matches;
-  const isCore = () => mode === 'CORE';
+  const isSplit = () => mode === 'SPLIT';
+  const isCore = () => mode === 'CORE' || isSplit();
+  const flow = createFlow({$,elem,group,setTip,echo,
+    report: (problem) => report(typeof problem === 'string' ? problem : message(problem),true),
+    apply: (source,record,line,note) => {
+      if (record) remember();
+      draft = source;
+      example = 0;
+      $('editor').value = draft;
+      refresh(true);
+      flow.reveal(line,false);
+      if (note) echo(note);
+    }
+  });
   const isFull = () => document.body.classList.contains('cmdOnly');
   const isOpen = () => !$('termHistory').hidden;
   const snapshot = () => ({draft, example, blocks: blocks.map(b => ({...b})), mode});
@@ -1182,8 +2147,13 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     else report(t.ready);
     $('step').disabled = Boolean(issue);
     $('run').disabled = Boolean(issue);
-    $('save').disabled = Boolean(issue);
-    $('export').disabled = Boolean(issue);
+    $('save').disabled = $('buildApp').disabled = Boolean(issue);
+    $('export').disabled = $('getCode').disabled = Boolean(issue);
+    if (isSplit() && !issue && !s.done && s.location) {
+      if (focus) flow.reveal(s.location.line,true);
+      else flow.mark(s.location.line,true);
+      return;
+    }
     if (focus && isCore() && !s.done && s.location) {
       const before = draft.split('\n').slice(0,s.location.line-1).join('\n');
       const start = before.length ? before.length + 1 : 0;
@@ -1209,6 +2179,7 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     } catch (e) { issue = e; }
     selectExample();
     sourceView();
+    if (isSplit()) flow.update(draft,program,issue);
     displayState();
   }
   function execute(cmd) {
@@ -1233,6 +2204,7 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     blocks = next;
     draft = isCore() ? text : K.source(next);
     target = null;
+    $('lastCmd').textContent = '';
     $('board').scrollTop = 0;
     render(true);
   }
@@ -1389,6 +2361,9 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
   function render(rewind = false) {
     document.body.dataset.mode = mode;
     all('#modes button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.mode === mode));
+    $('flow').hidden = $('swap').hidden = !isSplit();
+    $('library').classList.remove('shown');
+    $('echo').hidden = !isSplit() || isOpen() || !$('lastCmd').textContent;
     $('workspace').hidden = isCore();
     $('textPanel').hidden = !isCore();
     if (isCore()) {
@@ -1398,7 +2373,7 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     refresh(rewind);
   }
   function changeMode(to) {
-    if (isCore() && to !== mode) {
+    if (isCore() && !['CORE','SPLIT'].includes(to)) {
       if (issue) { report(t.need + ' · ' + message(issue),true); return; }
       const canonical = K.source(program.blocks);
       if (draft !== canonical) remember();
@@ -1419,6 +2394,7 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     link.remove();
     setTimeout(()=> URL.revokeObjectURL(url), 1500);
   }
+  setupBuild({$,download,get:()=>({draft,program,lang:lang(),website:example===6})});
   function save(asProject) {
     try {
       if (issue) throw issue;
@@ -1448,6 +2424,7 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
 
   function setOpen(open) {
     $('termHistory').hidden = !open;
+    $('echo').hidden = open || !isSplit() || !$('lastCmd').textContent;
     $('toggleTerm').setAttribute('aria-expanded',open);
     $('chev').textContent = open ? '⌄' : '⌃';
     if (open) $('termHistory').scrollTop = $('termHistory').scrollHeight;
@@ -1473,6 +2450,12 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     while (log.childElementCount > 100) log.firstChild.remove();
     log.scrollTop = log.scrollHeight;
   }
+  function echo(note) {
+    appendLog('kubix > '+note,'cmd');
+    $('lastCmd').textContent = note;
+    $('echo').hidden = false;
+    if (!isFull()) setOpen(false);
+  }
   function command(text) {
     const line = text.trim();
     if (!line) return;
@@ -1485,6 +2468,13 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     const cmd = line.toLowerCase();
     if (cmd === 'clear') { $('termHistory').replaceChildren(); return; }
     if (cmd === 'exit') { full(false); setOpen(false); return; }
+    if (cmd === 'split' || cmd === 'swap') {
+      full(false);
+      setOpen(false);
+      changeMode('SPLIT');
+      if (cmd === 'swap') $('swap').click();
+      return;
+    }
     if (cmd === 'load') { $('file').click(); return; }
     if (cmd === 'save' || cmd === 'export') {
       if (issue) appendLog(message(issue),'error');
@@ -1515,6 +2505,7 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
           } catch { mode = 'CORE'; }
         }
         render();
+        if (isSplit() && program && !isFull()) flow.reveal(program.lines.at(-2),false);
       } else displayState();
       appendLog(response);
     } catch (e) {
@@ -1537,6 +2528,7 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     draft = $('editor').value;
     example = 0;
     refresh(true);
+    if (isSplit()) flow.caret();
   };
   $('editor').onscroll = () => $('lineNos').scrollTop = $('editor').scrollTop;
   $('editor').maxLength = K.limits.input;
@@ -1559,6 +2551,11 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
   listen('load',()=>$('file').click());
   listen('save',()=>save(true));
   listen('export',()=>save(false));
+  listen('getCode',()=>save(false));
+  listen('swap',()=>{
+    const swapped = document.body.classList.toggle('reversed');
+    $('swap').setAttribute('aria-pressed',swapped);
+  });
   listen('run',()=>execute('run'));
   listen('step',()=>execute('step'));
   listen('reset',()=>execute('reset'));
@@ -1573,7 +2570,7 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     if (compact() && !e.target.closest('#openBlocks,#library')) $('library').classList.remove('shown');
   });
   document.addEventListener('keydown',e=>{
-    if ($('terms').open) return;
+    if ($('terms').open || $('builder').open) return;
     if (e.key === 'Escape') {
       $('library').classList.remove('shown');
       if (isFull()) full(false);
@@ -1594,6 +2591,21 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
   render(true);
   if (location.hash === '#cmd') { loadSource(demos[0]); full(true); }
   else execute('run');
+  pairStudio({
+    read:()=>draft,valid:()=>!issue,
+    receive:source=>{
+      if (source===draft) return;
+      remember();
+      draft=source;
+      example=0;
+      mode='SPLIT';
+      render(true);
+    },
+    status:key=>{
+      if ($('syncState').textContent!==t[key]) $('syncState').textContent=t[key];
+      $('syncState').classList.toggle('error',key!=='paired');
+    }
+  });
 })();
 </script>
 </body>

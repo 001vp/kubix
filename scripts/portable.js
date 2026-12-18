@@ -15,7 +15,7 @@ if (!fs.existsSync(notices) || fs.statSync(notices).size < 10000) {
   throw Error('Install the full Node.js distribution including its LICENSE file.');
 }
 const files = [
-  'index.html','KUBIX-CMD.html','kubix.cmd','cli.js','vm.js','core.js','console.js','project.js',
+  'index.html','KUBIX-Studio.cmd','KUBIX-CMD.html','split.js','link.js','compiler.js','examples/branch.kbx','kubix.cmd','cli.js','vm.js','core.js','console.js','project.js',
   'LICENSE','README.md','START-HERE.txt','examples/hello.kbx','examples/counter.kbx','examples/functions.kbx'
 ];
 const manifest = {version, node: process.version, platform: 'windows-x64', sha256: {}};

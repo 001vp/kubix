@@ -1,7 +1,7 @@
 name: KUBIX checks
 on:
   push:
-    branches: [main, studio-0.6]
+    branches: [main, studio-0.7]
   pull_request:
     branches: [main]
 permissions:
@@ -46,12 +46,14 @@ jobs:
           node scripts\portable.js || exit /b 1
           call "release\KUBIX Windows x64\kubix.cmd" demo > portable.txt || exit /b 1
           fc /L portable.txt expected.txt || exit /b 1
+          if not exist "release\KUBIX Windows x64\KUBIX-Studio.cmd" exit /b 1
+          (echo lang en&echo split&echo SET x 42&echo exit) | "release\KUBIX Windows x64\kubix.cmd" | findstr /L /C:"[SET x 42]" || exit /b 1
           call "release\KUBIX Windows x64\kubix.cmd" license | findstr /C:"KUBIX Personal" || exit /b 1
       - name: Portable ZIP
         if: runner.os == 'Windows' && github.event_name == 'push'
         uses: actions/upload-artifact@v6
         with:
-          name: KUBIX-0.6.0-Windows-x64
+          name: KUBIX-0.7.0-Windows-x64
           path: release/
           if-no-files-found: error
           retention-days: 14
@@ -64,7 +66,7 @@ jobs:
           python3 tests/studio.py
 
       - name: Browser test snapshots
-        if: always() && runner.os == 'Linux' && github.ref == 'refs/heads/studio-0.6'
+        if: always() && runner.os == 'Linux' && github.ref == 'refs/heads/studio-0.7'
         uses: actions/upload-artifact@v6
         with:
           name: studio-checks

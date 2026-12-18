@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; frame-src 'self' about:; base-uri 'none'; form-action 'none';">
   <title>KUBIX Studio</title>
   <style>/*STYLE*/</style>
 </head>
-<body data-mode="PRO">
+<body data-mode="SPLIT">
   <header>
     <div class="brand"><div class="cube" aria-hidden="true"><i></i><i></i><i></i></div>
       <h1>KUBIX<span> Studio</span></h1>
     </div>
     <div class="modes" id="modes" role="group" aria-label="Studio">
-      <button data-mode="EASY">Easy</button><button data-mode="PRO" aria-pressed="true">Pro</button><button data-mode="CORE">Core</button>
+      <button data-mode="SPLIT" aria-pressed="true"><i class="splitIcon" aria-hidden="true"></i>Split</button>
+      <button data-mode="EASY">Easy</button><button data-mode="PRO">Pro</button><button data-mode="CORE">Core</button>
     </div>
     <div class="util">
       <button id="load" data-t="load"></button><input type="file" id="file" accept=".json,.kbx,.logos,application/json,text/plain" hidden>
@@ -38,19 +39,37 @@
           <button id="undo" class="square" data-tip="undo">↶</button>
           <button id="redo" class="square" data-tip="redo">↷</button>
         </div>
+        <button id="swap" class="outline" data-tip="swap" hidden><span aria-hidden="true">⇄</span> <span data-t="swap"></span></button>
         <div class="runTools">
           <button class="mobile" id="openBlocks" data-t="blocks"></button>
           <button id="reset" class="square" data-tip="reset">↺</button>
           <button id="step" class="outline"><span class="stepIcon" aria-hidden="true"></span><span data-t="step"></span></button>
+          <button id="buildApp" class="outline" data-t="build"></button>
           <button id="run" class="lime"><span class="play" aria-hidden="true"></span><span data-t="run"></span></button>
         </div>
       </div>
       <div class="board" id="board">
+        <section id="flow" hidden>
+          <div class="flowHead">
+            <h2 data-t="blocks"></h2><span id="blockCount"></span>
+            <span class="space"></span>
+            <span id="dragHint" data-t="drag"></span><span class="space"></span>
+            <button id="deleteBlock" data-tip="remove">×</button>
+            <button id="smaller" data-tip="smaller">−</button>
+            <button id="fit" data-tip="fit"></button>
+            <button id="larger" data-tip="larger">+</button>
+          </div>
+          <div id="parts" role="group" data-tip="add"></div>
+          <div id="flowPort" tabindex="0" data-tip="blocks">
+            <div id="flowSize"><div id="map"></div></div>
+          </div>
+          <p id="graphNote" hidden data-t="frozen"></p>
+        </section>
         <div id="workspace"></div>
         <div id="textPanel" hidden>
-          <div class="sourceHead"><span>program.kbx</span><span>UTF-8</span></div>
+          <div class="sourceHead"><span id="sourceTitle" data-t="source"></span><span class="fileName">program.kbx</span><span class="space"></span><span id="lineLabel"></span><button id="getCode" data-tip="export">↓ .kbx</button></div>
           <div class="editor"><pre id="lineNos" aria-hidden="true"></pre>
-            <textarea id="editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="KUBIX source"></textarea>
+            <div id="codePad"><pre id="ink" aria-hidden="true"></pre><textarea id="editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="KUBIX source"></textarea></div>
           </div>
         </div>
       </div>
@@ -78,18 +97,42 @@
   <section id="terminal">
     <div class="termHead">
       <button id="toggleTerm" aria-expanded="false"><b class="promptSign">&gt;_</b> KUBIX CMD <span id="chev">⌃</span></button>
-      <span id="termHint" data-t="termHint"></span>
+      <span id="termHint" data-t="termHint"></span><span id="syncState" role="status"></span>
       <span class="space"></span>
       <button data-command="help">help</button><button data-command="clear" data-t="clear"></button>
       <button id="expand" data-tip="expand">⤢</button>
     </div>
     <div id="termHistory" role="log" aria-live="polite" tabindex="0" hidden></div>
+    <div id="echo" hidden><b>kubix &gt;</b><pre id="lastCmd"></pre></div>
     <div class="prompt"><label for="command">kubix &gt;</label>
       <input id="command" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="8192">
       <button id="enter" data-tip="command">↵</button>
     </div>
     <div class="terminalFoot"><span id="build"></span><button id="license" data-t="license"></button></div>
   </section>
+  <dialog id="builder" aria-labelledby="builderTitle">
+    <div class="sidehead"><h2 id="builderTitle" data-t="buildTitle"></h2><button id="dismiss" class="square" data-tip="close">×</button></div>
+    <div class="buildGrid">
+      <div class="config">
+        <label><span data-t="appTitle"></span><input id="appName" value="KUBIX" maxlength="90"></label>
+        <label><span data-t="type"></span><select id="kind"><option value="app" data-t="app"></option><option value="page" data-t="page"></option></select></label>
+        <p id="webHint" data-t="webHint" hidden></p>
+        <div class="downloads"><button id="downloadWeb" class="lime">↓ HTML</button><button id="downloadJs" class="outline">↓ JavaScript</button></div>
+        <h3 data-t="estimate"></h3>
+        <p data-t="estimateHint"></p>
+        <div class="cost"><label for="rate"><span data-t="rate"></span> × <span id="units"></span></label><input id="rate" type="number" min="0" max="9999999" step=".01" placeholder="0.00"></div>
+        <div class="cost"><label for="deploy" data-t="deploy"></label><input id="deploy" type="number" min="0" max="9999999" step=".01" placeholder="0.00"></div>
+        <div class="cost"><label for="month" data-t="month"></label><input id="month" type="number" min="0" max="9999999" step=".01" placeholder="0.00"></div>
+        <div class="cost"><span data-t="subtotal"></span><output id="subtotal"></output></div>
+        <div class="cost"><strong data-t="total"></strong><output id="total"></output></div>
+      </div>
+      <section class="preview">
+        <div><button id="seeWeb" data-t="preview" aria-pressed="true"></button><button id="seeJs" aria-pressed="false">JavaScript</button></div>
+        <iframe id="web" sandbox="allow-scripts" title="KUBIX HTML"></iframe>
+        <pre id="jsPreview" tabindex="0" hidden></pre>
+      </section>
+    </div>
+  </dialog>
   <dialog id="terms"><button id="closeTerms" class="square" data-tip="close">×</button><pre id="termsBody"></pre></dialog>
   <!--BUNDLE-->
 </body>

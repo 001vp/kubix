@@ -152,14 +152,14 @@
 
   function compileText(text) {
     const {blocks, lines} = read(text);
-    return {blocks, ...compileDebug(blocks, lines)};
+    return {blocks, lines, ...compileDebug(blocks, lines)};
   }
   function source(blocks) {
     compileDebug(blocks);
     return blocks.map(formatBlock).join('\n');
   }
   const api = Object.freeze({
-    version: '0.6.0', commands, limits, validateBlock, parseLine, formatBlock, source, compileDebug,
+    version: '0.7.0', commands, limits, validateBlock, parseLine, formatBlock, source, compileDebug,
     compileText, parse: text => compileText(text).blocks, compile: b => compileDebug(b).ir,
     run: VM.run, createVM: VM.create, verify: VM.verify
   });

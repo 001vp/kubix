@@ -19,7 +19,7 @@ function cmd(args, input = '', expected = 0) {
 }
 
 test('CLI version and exact bundled license', () => {
-  a.match(cmd(['--version']).stdout, /KUBIX CMD 0.6.0/);
+  a.match(cmd(['--version']).stdout, /KUBIX CMD 0.7.0/);
   a.equal(cmd(['license']).stdout.trim().replace(/\r\n/g,'\n'),
     fs.readFileSync(path.join(root, 'LICENSE'), 'utf8').trim().replace(/\r\n/g,'\n'));
 });
@@ -73,4 +73,18 @@ test('help is available in three languages in one session', () => {
 test('exit stops piped instructions too', () => {
   const out = cmd([], 'exit\ndemo\n').stdout;
   a.equal(out,'');
+});
+
+test('split and swap print a matched block and source line',()=>{
+  const out=cmd([],'lang en\nnew\nsplit\nSET x 7\nswap\nplain\nPRINT x\nrun\nexit\n').stdout;
+  a.match(out,/\[SET x 7\]\s+│\s+2  SET x 7/);
+  a.match(out,/2  SET x 7\s+│\s+↓ \[SET x 7\]/);
+  a.match(out,/OK\n7\n$/);
+});
+test('build executable JS and standalone HTML without overwriting files',()=>{
+  cmd(['build',example,'counter.js']);
+  cmd(['build',example,'counter.html']);
+  a.equal(spawnSync(process.execPath,['counter.js'],{cwd:dir,encoding:'utf8'}).stdout,'15\n20\n25\n');
+  a.match(fs.readFileSync(path.join(dir,'counter.html'),'utf8'),/<!doctype html>/);
+  a.match(cmd(['build',example,'counter.html'],'',1).stderr,/File exists/);
 });

@@ -33,6 +33,8 @@ def send(p, command):
 
 def base(p):
     p.goto(SITE)
+    p.click('#modes [data-mode=PRO]')
+    p.select_option('#examples','1')
     p.click('#run')
     check('default run', p.inner_text('#output') == '15')
     p.locator('#palette button').nth(1).click()
@@ -63,6 +65,8 @@ def base(p):
 
 def functions(p):
     p.goto(SITE)
+    p.click('#modes [data-mode=PRO]')
+    p.select_option('#examples','1')
     for op in ['FUNC','ADD','ENDFUNC','CALL']:
         p.click('#palette [data-op="'+op+'"]')
     p.click('#run')
@@ -83,6 +87,8 @@ def functions(p):
 
 def studio(p):
     p.goto(SITE)
+    p.click('#modes [data-mode=PRO]')
+    p.select_option('#examples','1')
     p.click('#step')
     p.click('#step')
     check('step and inspect', '10' in p.inner_text('#registers') and not p.inner_text('#output')
@@ -156,11 +162,13 @@ def studio(p):
     send(p,'lang en')
     check('English CMD help', 'counter' in p.locator('#termHistory pre').last.inner_text())
     send(p,'exit')
-    check('console exit keeps blocks', p.is_visible('#workspace') and p.inner_text('#output')=='42')
+    check('console exit keeps blocks', p.locator('#map [data-line]').count()==5 and p.is_visible('#flow') and p.inner_text('#output')=='42')
 
 
 def layouts(p):
     p.goto(SITE)
+    p.click('#modes [data-mode=PRO]')
+    p.select_option('#examples','1')
     for width, height, name in [(1440,900,'studio'),(1024,768,'tablet'),(360,800,'mobile')]:
         p.set_viewport_size(dict(width=width,height=height))
         for lang in ['RU','UA','EN']:
@@ -184,6 +192,141 @@ def layouts(p):
     check('mobile Core', p.inner_text('#output')=='15')
 
 
+def split(p):
+    p.goto(SITE)
+    flow = p.locator('#flow')
+    editor = p.locator('#editor')
+    check('split default, blocks left and editable source right',
+          flow.bounding_box()['x'] < editor.bounding_box()['x'] and editor.is_editable())
+    check('branch with choices', p.locator('#map [data-line]').count()==9 and
+          p.locator('#map .choice').count()==2 and p.inner_text('#output')=='15')
+    screenshot(p,'split')
+    p.click('#swap')
+    check('swap mirrors the workspace',flow.bounding_box()['x'] > editor.bounding_box()['x'])
+    screenshot(p,'swap')
+    p.click('#swap')
+    p.click('#map [data-op="IF"] .jump')
+    check('block selects code',editor.evaluate('e=>e.value.slice(e.selectionStart,e.selectionEnd)')=='IF x 10')
+    p.press('#editor','ArrowUp')
+    check('caret selects block',p.locator('#map .linked').get_attribute('data-op')=='SET')
+    original='# note\nSTART\n\n  SET x 2\nPRINT x\nEND\n'
+    editor.fill(original)
+    check('comment-aware block line numbers',p.locator('#map [data-op=SET]').get_attribute('data-line')=='4')
+    p.fill('#map [data-op=SET] .value','7')
+    check('live field to draft',editor.input_value()==original.replace('x 2','x 7'))
+    p.click('#run')
+    check('run linked edit',p.inner_text('#output')=='7')
+    p.click('#undo')
+    check('undo field edit',editor.input_value()==original)
+    editor.fill('START\nSET x\nEND')
+    check('incomplete source freezes previous graph',p.is_visible('#graphNote') and p.is_disabled('#run') and
+          p.is_disabled('#parts [data-op=SET]') and p.locator('#map [data-line]').count()==4)
+    editor.fill(original)
+    p.click('#modes [data-mode=CORE]')
+    p.click('#modes [data-mode=SPLIT]')
+    check('Core and Split preserve raw text',editor.input_value()==original and p.is_enabled('#run'))
+    p.click('#new')
+    end=p.locator('#map [data-op=END]')
+    for op in ['SET','ADD','PRINT']:
+        p.locator('#parts [data-op='+op+']').drag_to(end)
+        check('drag '+op+' writes CMD and editor',p.is_visible('#echo') and op in p.inner_text('#lastCmd')
+              and op in editor.input_value())
+    p.click('#run')
+    check('drag and run',p.inner_text('#output')=='11')
+    p.locator('#map [data-op=PRINT] .jump').drag_to(p.locator('#map [data-op=ADD]'),target_position={'x':20,'y':4})
+    p.click('#run')
+    check('drag existing block reorders code',p.inner_text('#output')=='10')
+    p.click('#undo')
+    p.click('#step')
+    p.click('#step')
+    check('step highlights both sides',p.locator('#map .linked').get_attribute('data-op')=='SET'
+          and 'SET x' in p.inner_text('#ink .linked'))
+    p.select_option('#examples','5')
+    p.locator('#parts [data-op=ADD]').drag_to(p.locator('#map .choice.no'))
+    check('drop on alternate branch', 'ELSE\n  ADD x 1\n  ADD x 1' in editor.input_value())
+    screenshot(p,'drop')
+    p.click('#deleteBlock')
+    check('delete highlighted block',editor.input_value().count('ADD x 1')==1)
+    p.select_option('#examples','2')
+    check('loop back edge',p.locator('#map svg .repeat').count()==1)
+    send(p,'replace 4 ADD x 2')
+    check('console to diagram',p.input_value('#map [data-op=ADD] .value')=='2')
+    send(p,'split')
+    p.click('#buildApp')
+    expect(p.frame_locator('#web').locator('#out')).to_have_text('12\n14\n16')
+    p.fill('#rate','0.10')
+    p.fill('#deploy','5')
+    p.fill('#month','2')
+    check('calculator',p.inner_text('#total')=='$7.50')
+    screenshot(p,'builder')
+    p.click('#seeJs')
+    check('JavaScript source', 'data.x += 2;' in p.inner_text('#jsPreview'))
+    with p.expect_download() as download:
+        p.click('#downloadJs')
+    check('JS export', 'function kubix()' in Path(download.value.path()).read_text())
+    p.click('#dismiss')
+    p.select_option('#examples','6')
+    p.click('#buildApp')
+    expect(p.frame_locator('#web').locator('#title')).to_have_text('Hello, KUBIX!')
+    with p.expect_download() as download:
+        p.click('#downloadWeb')
+    page=p.context.new_page()
+    page.goto(Path(download.value.path()).as_uri())
+    check('standalone website',page.inner_text('#title')=='Hello, KUBIX!' and 'blocks.' in page.inner_text('#out'))
+    page.close()
+    p.click('#dismiss')
+    p.select_option('#examples','5')
+    for width,height in [(1280,720),(1024,768),(768,980),(360,800)]:
+        p.set_viewport_size(dict(width=width,height=height))
+        for lang in ['RU','UA','EN']:
+            p.select_option('#lang',lang)
+            info=p.evaluate("""() => ({
+                width:document.documentElement.scrollWidth,
+                height:document.querySelector('#editor').clientHeight,
+                canvas:document.querySelector('#flowPort').clientHeight,
+                clipped:[...document.querySelectorAll('button')].filter(b=>b.clientWidth && b.scrollWidth>b.clientWidth+2).map(b=>b.id || b.innerText)
+            })""")
+            if lang=='RU':
+                screenshot(p,'split-'+str(width))
+            print('split',width,lang,info,flush=True)
+            check('split layout '+str(width)+' '+lang,info['width']<=width and info['height']>110 and info['canvas']>225 and not info['clipped'])
+    p.click('#new')
+    for op in ['SET','LOOP','ADD']:
+        p.click('#parts [data-op='+op+']')
+    check('touch insertion inside loop','LOOP 3\n  ADD x 1\nENDLOOP' in editor.input_value())
+
+
+def linked(p):
+    import subprocess
+    import re
+    import threading
+    import queue
+    proc=subprocess.Popen(['node','cli.js','studio'],cwd=ROOT,stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE,text=True,encoding='utf8')
+    output=queue.Queue()
+    threading.Thread(target=lambda:[output.put(s.strip()) for s in proc.stdout],daemon=True).start()
+    def native(line):
+        proc.stdin.write(line+'\n')
+        proc.stdin.flush()
+    try:
+        url=output.get(timeout=5).split()[-1]
+        assert re.fullmatch('http://127[.]0[.]0[.]1:[0-9]+/[a-f0-9]+/',url)
+        p.goto(url)
+        expect(p.locator('#syncState')).to_have_text('CMD подключён')
+        p.locator('#parts [data-op=ADD]').drag_to(p.locator('#map [data-op=END]'))
+        check('actual drag echoed in separate CMD',output.get(timeout=6)=='kubix > ADD x 1')
+        native('run')
+        check('native CMD runs the dragged draft',output.get(timeout=4)=='15')
+        native('replace 2 SET x 20')
+        expect(p.locator('#map [data-op=SET] .value')).to_have_value('20')
+        p.click('#run')
+        check('native change returns to UI',p.inner_text('#output')=='21')
+        p.goto('about:blank')
+    finally:
+        native('exit')
+        proc.wait(timeout=5)
+
+
 def main(suites):
     with sync_playwright() as pw:
         options = {}
@@ -193,7 +336,7 @@ def main(suites):
         p = browser.new_page(accept_downloads=True, viewport=dict(width=1440, height=900))
         p.set_default_timeout(5000)
         p.on('pageerror', lambda e: errors.append(str(e)))
-        p.on('request', lambda r: errors.append(r.url) if r.url.startswith(('http:', 'https:')) else None)
+        p.on('request', lambda r: errors.append(r.url) if r.url.startswith(('http:', 'https:')) and not r.url.startswith('http://127.0.0.1:') else None)
         try:
             for suite in suites:
                 p.set_viewport_size(dict(width=1440, height=900))
@@ -209,4 +352,4 @@ def main(suites):
 
 
 if __name__=='__main__':
-    main([layouts,base,functions,studio])
+    main([split,linked,layouts,base,functions,studio])
