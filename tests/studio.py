@@ -271,7 +271,9 @@ def split(p):
     with p.expect_download() as download:
         p.click('#downloadWeb')
     page=p.context.new_page()
-    page.goto(Path(download.value.path()).as_uri())
+    saved = OUT / 'export.html'
+    download.value.save_as(str(saved))
+    page.goto(saved.as_uri())
     check('standalone website',page.inner_text('#title')=='Hello, KUBIX!' and 'blocks.' in page.inner_text('#out'))
     page.close()
     p.click('#dismiss')
@@ -317,6 +319,8 @@ def linked(p):
         check('actual drag echoed in separate CMD',output.get(timeout=6)=='kubix > ADD x 1')
         native('run')
         check('native CMD runs the dragged draft',output.get(timeout=4)=='15')
+        native('vars')
+        check('dropped ADD changes native variable', [output.get(timeout=3) for _ in range(3)]==['{','"x": 16','}'])
         native('replace 2 SET x 20')
         expect(p.locator('#map [data-op=SET] .value')).to_have_value('20')
         p.click('#run')
@@ -333,7 +337,8 @@ def main(suites):
         if os.environ.get('CHROMIUM_PATH'):
             options['executable_path'] = os.environ['CHROMIUM_PATH']
         browser = pw.chromium.launch(**options)
-        p = browser.new_page(accept_downloads=True, viewport=dict(width=1440, height=900))
+        context = browser.new_context(accept_downloads=True, viewport=dict(width=1440,height=900))
+        p = context.new_page()
         p.set_default_timeout(5000)
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.on('request', lambda r: errors.append(r.url) if r.url.startswith(('http:', 'https:')) and not r.url.startswith('http://127.0.0.1:') else None)
