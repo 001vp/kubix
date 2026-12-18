@@ -1,11 +1,16 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 if /i "%~1"=="studio" goto studio
+if exist "%~dp0runtime\node.exe" goto portable
 where.exe node.exe >nul 2>nul
 if errorlevel 1 goto missing
 node.exe -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)"
 if errorlevel 1 goto missing
 node.exe "%~dp0cli.js" %*
+exit /b %errorlevel%
+
+:portable
+"%~dp0runtime\node.exe" "%~dp0cli.js" %*
 exit /b %errorlevel%
 
 :missing

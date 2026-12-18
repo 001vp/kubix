@@ -54,13 +54,13 @@ h1 span{font-weight:400;color:#a0a6af}
 .stepIcon::after{content:"";background:currentColor;height:11px;width:2px}
 main{flex:1;min-height:0;display:grid;grid-template-columns:clamp(230px,20vw,298px) minmax(0,1fr) clamp(265px,24vw,405px)}
 aside{background:var(--panel);min-height:0;min-width:0;overflow:auto}
-#library{border-right:1px solid var(--line);padding:24px 18px}
+#library{border-right:1px solid var(--line);padding:20px 18px}
 .sidehead{justify-content:space-between}
 h2{font-size:17px;font-weight:650;letter-spacing:-.35px}
-#hint,#easyInfo{margin:5px 0 17px;font-size:12px;color:var(--muted);line-height:1.45}
+#hint,#easyInfo{margin:5px 0 12px;font-size:12px;color:var(--muted);line-height:1.45}
 #easyInfo{margin-top:24px}
-#palette h3{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.8px;margin:20px 0 8px}
-#palette button{width:100%;margin:5px 0 0;display:flex;align-items:center;padding:8px 9px;gap:10px;text-align:left;background:#1d2025;border:1px solid #2d3036;color:#d7dae1;min-height:42px;cursor:grab;white-space:normal}
+#palette h3{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.8px;margin:14px 0 6px}
+#palette button{width:100%;margin:4px 0 0;display:flex;align-items:center;padding:6px 9px;gap:10px;text-align:left;background:#1d2025;border:1px solid #2d3036;color:#d7dae1;min-height:39px;cursor:grab;white-space:normal}
 #palette button:first-of-type{margin-top:0}
 #palette button:hover{border-color:var(--tone);background:var(--fill)}
 .glyph{flex:none;width:25px;height:25px;border-radius:6px;display:inline-grid;place-items:center;font:600 16px/1 var(--mono);background:var(--tint);color:var(--tone)}
@@ -80,8 +80,8 @@ h2{font-size:17px;font-weight:650;letter-spacing:-.35px}
 .board{position:relative;flex:1;min-height:0;overflow:auto;background-color:#101215;background-image:radial-gradient(#292d33 .9px,transparent 1px);background-size:18px 18px}
 #workspace{display:flex;flex-direction:column;min-height:100%;padding:32px 4% 40px;align-items:center}
 #workspace::before,#workspace::after{content:"";flex:1 0 0}
-article{position:relative;max-width:510px;width:100%;padding:5px 0 5px calc(30px + min(var(--depth),4) * 12px);flex-shrink:0}
-article:not(:first-child)::before{content:"";position:absolute;left:calc(60px + min(var(--depth),4) * 12px);top:-5px;width:22px;height:11px;background:var(--edge);border-radius:0 0 6px 6px}
+article{position:relative;max-width:510px;width:100%;padding:5px 0 5px calc(36px + min(var(--depth),4) * 12px);flex-shrink:0}
+article:not(:first-child)::before{content:"";position:absolute;left:calc(66px + min(var(--depth),4) * 12px);top:-5px;width:22px;height:11px;background:var(--edge);border-radius:0 0 6px 6px}
 article .num{position:absolute;left:0;width:21px;text-align:right;top:calc(50% - 9px);color:#747e88;font:12px/18px var(--mono)}
 .blocksRow{background:var(--fill);border:1px solid var(--edge);border-radius:11px;padding:10px 10px 10px 13px;gap:10px;min-height:62px;box-shadow:0 3px 6px #0002}
 article[data-group=bound] .blocksRow{min-height:48px;border-radius:16px}
@@ -164,7 +164,7 @@ body.cmdOnly #toggleTerm{font-size:16px}
 #terms{color:var(--paper);background:var(--panel);border:1px solid #41464f;border-radius:16px;max-width:min(670px,92vw);padding:28px;max-height:85dvh}
 #terms::backdrop{background:#000a}
 #closeTerms{position:sticky;top:0;float:right;background:#22252a}
-#termsBody{font:14px/1.55 inherit;font-family:inherit;white-space:pre-wrap}
+#termsBody{font:14px/1.55 system-ui,sans-serif;white-space:pre-wrap}
 @media(min-width:1500px){#workspace article{max-width:555px}.blocksRow{min-height:68px}.blockLabel strong{font-size:15px}.rowTools button{width:31px}}
 @media(max-width:1230px){
   main{grid-template-columns:222px minmax(0,1fr) 260px}
@@ -267,7 +267,7 @@ body.cmdOnly #toggleTerm{font-size:16px}
     <section class="design">
       <div class="tools">
         <div class="projectName">
-          <button id="new" data-tip="new" class="square">＋</button>
+          <button id="new" data-tip="new" class="square">+</button>
           <select id="examples" data-tip="examples"></select>
         </div>
         <div class="editing">
@@ -874,7 +874,7 @@ const LABELS = {
     reset:'Сбросить выполнение', step:'Шаг', run:'Запуск', output:'Результат',
     source:'Код', export:'Скачать код .kbx', termHint:'Команды работают с этой программой',
     clear:'Очистить', expand:'Развернуть консоль', collapse:'К редактору', close:'Закрыть',
-    command:'Выполнить команду', input:'Введи команду или напиши help', license:'Лицензия KUBIX',
+    command:'Выполнить команду', input:'Команда или help', license:'Лицензия KUBIX',
     names:['Примеры','Сложение','Счётчик','Функция','Приветствие'], custom:'Моя программа',
     groups:['Данные','Условия','Циклы','Функции'], ready:'Готово к запуску', steps:'Шагов',
     up:'Выше', down:'Ниже', remove:'Удалить', variable:'Имя переменной', fn:'Имя функции',
@@ -900,7 +900,7 @@ const LABELS = {
     reset:'Скинути виконання', step:'Крок', run:'Запустити', output:'Результат',
     source:'Код', export:'Завантажити код .kbx', termHint:'Команди працюють із цією програмою',
     clear:'Очистити', expand:'Розгорнути консоль', collapse:'До редактора', close:'Закрити',
-    command:'Виконати команду', input:'Введи команду або напиши help', license:'Ліцензія KUBIX',
+    command:'Виконати команду', input:'Команда або help', license:'Ліцензія KUBIX',
     names:['Приклади','Додавання','Лічильник','Функція','Привітання'], custom:'Моя програма',
     groups:['Дані','Умови','Цикли','Функції'], ready:'Готово до запуску', steps:'Кроків',
     up:'Вище', down:'Нижче', remove:'Видалити', variable:'Ім’я змінної', fn:'Ім’я функції',
@@ -925,7 +925,7 @@ const LABELS = {
     step:'Step', run:'Run', output:'Output', source:'Code', export:'Download .kbx source',
     termHint:'Commands use the current program', clear:'Clear', expand:'Expand console',
     collapse:'Back to editor', close:'Close', command:'Execute command',
-    input:'Enter a command or type help', license:'KUBIX License',
+    input:'Command or help', license:'KUBIX License',
     names:['Examples','Addition','Counter','Function','Greeting'], custom:'My program',
     groups:['Data','Conditions','Loops','Functions'], ready:'Ready to run', steps:'Steps',
     up:'Move up', down:'Move down', remove:'Remove', variable:'Variable name', fn:'Function name',
@@ -1004,7 +1004,7 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
   function message(e) {
     const reason = e.reason || e.message;
     if (reason === 'Invalid project') return t.invalidFile;
-    const key = ERROR_KEYS.findIndex(k => reason.startsWith(k));
+    const key = reason === 'Unexpected argument' ? ERROR_KEYS.indexOf(reason) : ERROR_KEYS.findIndex(k => reason.startsWith(k));
     const extra = reason.includes(': ') ? ' · ' + reason.split(': ').slice(1).join(': ') : '';
     const detail = t.errors?.[key] ? t.errors[key] + extra : reason;
     return (e.line ? t.line + ' ' + e.line + ' · ' : '') + detail;
@@ -1062,8 +1062,8 @@ const ERROR_KEYS = ['Undefined variable','Invalid name','Expected an integer or 
     }
     if (lines.length > 512) fragment.append(elem('span', '', '…'));
     $('source').replaceChildren(fragment);
-    $('ir').textContent = program ? JSON.stringify(program.ir.code.map((row, pc) =>
-      [pc,...row])).replaceAll('],[', '],\n [') : '';
+    $('ir').textContent = program ? program.ir.code.map((row, pc) =>
+      String(pc).padStart(3, '0') + '  ' + JSON.stringify(row)).join('\n') : '';
     $('position').textContent = program ? program.ir.code.length + ' / 256 IR' : '';
     if (isCore()) {
       const n = Math.min(lines.length, 2000);

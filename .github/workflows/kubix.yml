@@ -39,6 +39,22 @@ jobs:
           (echo 15&echo 20&echo 25)> expected.txt
           fc /L actual.txt expected.txt || exit /b 1
           (echo demo&echo exit) | kubix.cmd | findstr /C:"25" || exit /b 1
+      - name: Assemble and start Windows x64 portable build
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          node scripts\portable.js || exit /b 1
+          call "release\KUBIX Windows x64\kubix.cmd" demo > portable.txt || exit /b 1
+          fc /L portable.txt expected.txt || exit /b 1
+          call "release\KUBIX Windows x64\kubix.cmd" license | findstr /C:"KUBIX Personal" || exit /b 1
+      - name: Portable ZIP
+        if: runner.os == 'Windows' && github.event_name == 'push'
+        uses: actions/upload-artifact@v6
+        with:
+          name: KUBIX-0.6.0-Windows-x64
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
       - name: Standalone editor in Chromium
         if: runner.os == 'Linux'
         run: |

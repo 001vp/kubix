@@ -1,0 +1,26 @@
+KUBIX Studio 0.6.0   /   001VP
+
+RU
+Распакуй весь ZIP в одну папку. Дважды нажми kubix.cmd, чтобы открыть
+консоль. Введи demo, затем list. Чтобы выполнить программу по шагам,
+введи reset, затем step 2, vars и continue.
+Для редактора открой index.html. Для консоли в браузере открой KUBIX-CMD.html.
+Лицензия доступна по команде license и в файле LICENSE.
+
+UA
+Розпакуй весь ZIP в одну папку. Відкрий kubix.cmd і введи demo, потім
+list. Щоб виконати програму крок за кроком, введи reset, потім step 2,
+vars і continue. Редактор відкривається через index.html, консоль у
+браузері — через KUBIX-CMD.html. Умови доступні за командою license.
+
+EN
+Extract the entire ZIP. Double-click kubix.cmd. Type demo and then list.
+For a step-by-step run enter reset, step 2, vars and continue, in order.
+Open index.html for Studio or KUBIX-CMD.html for a browser console.
+
+KUBIX Personal & Learning License 1.0
+Type license to read the terms. The portable Windows x64 build includes
+Node.js with separate notices in runtime/LICENSE. Source checkouts use
+an installed Node.js 22+ or open the browser console on double-click.
+
+https://github.com/001vp/kubix

@@ -161,6 +161,8 @@ def layouts(p):
             p.select_option('#lang',lang)
             if lang=='RU':
                 screenshot(p,name)
+            if lang=='EN' and name=='studio':
+                screenshot(p,'studio-en')
             info = p.evaluate("""() => ({
                 doc: document.documentElement.scrollWidth,
                 board: document.querySelector('#board').scrollWidth - document.querySelector('#board').clientWidth,
@@ -188,6 +190,7 @@ def main(suites):
         p.on('request', lambda r: errors.append(r.url) if r.url.startswith(('http:', 'https:')) else None)
         try:
             for suite in suites:
+                p.set_viewport_size(dict(width=1440, height=900))
                 suite(p)
             check('no JS errors or network requests', not errors)
         except Exception:

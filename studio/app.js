@@ -60,7 +60,7 @@
   function message(e) {
     const reason = e.reason || e.message;
     if (reason === 'Invalid project') return t.invalidFile;
-    const key = ERROR_KEYS.findIndex(k => reason.startsWith(k));
+    const key = reason === 'Unexpected argument' ? ERROR_KEYS.indexOf(reason) : ERROR_KEYS.findIndex(k => reason.startsWith(k));
     const extra = reason.includes(': ') ? ' · ' + reason.split(': ').slice(1).join(': ') : '';
     const detail = t.errors?.[key] ? t.errors[key] + extra : reason;
     return (e.line ? t.line + ' ' + e.line + ' · ' : '') + detail;
@@ -118,8 +118,8 @@
     }
     if (lines.length > 512) fragment.append(elem('span', '', '…'));
     $('source').replaceChildren(fragment);
-    $('ir').textContent = program ? JSON.stringify(program.ir.code.map((row, pc) =>
-      [pc,...row])).replaceAll('],[', '],\n [') : '';
+    $('ir').textContent = program ? program.ir.code.map((row, pc) =>
+      String(pc).padStart(3, '0') + '  ' + JSON.stringify(row)).join('\n') : '';
     $('position').textContent = program ? program.ir.code.length + ' / 256 IR' : '';
     if (isCore()) {
       const n = Math.min(lines.length, 2000);
