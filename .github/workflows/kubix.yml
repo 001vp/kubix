@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
@@ -43,12 +43,13 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python3 -m pip install playwright==1.55.0
-          python3 -m playwright install chromium
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          "$CHROMIUM_PATH" --version
           python3 tests/studio.py
 
       - name: Browser test snapshots
         if: always() && runner.os == 'Linux' && github.ref == 'refs/heads/studio-0.6'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: studio-checks
           path: qa-output/*.png
